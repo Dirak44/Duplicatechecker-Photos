@@ -2,9 +2,9 @@ package io.github.dirak44.duplicatechecker.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,10 +25,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.dirak44.duplicatechecker.DuplicateApp
+import io.github.dirak44.duplicatechecker.ScanService
 import io.github.dirak44.duplicatechecker.data.PhoneGallery
 
 class MainActivity : ComponentActivity() {
-    private val model: MainViewModel by viewModels()
+    private val model get() = (application as DuplicateApp).model
+
+    override fun onStart() {
+        super.onStart()
+        model.visible = true
+    }
+
+    override fun onStop() {
+        model.visible = false
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,14 +48,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 val state by model.state.collectAsStateWithLifecycle()
-                // Ein langer Scan soll nicht abbrechen, weil der Bildschirm ausgeht.
-                LaunchedEffect(state.screen) {
-                    if (state.screen == Screen.SCAN) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    }
-                }
                 App(state, model)
             }
         }
@@ -52,7 +55,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(state: UiState, model: MainViewModel) {
+private fun App(state: UiState, model: AppModel) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -74,6 +77,18 @@ private fun App(state: UiState, model: MainViewModel) {
         model.trashAnswered(it.resultCode == Activity.RESULT_OK)
     }
 
+    // Ohne Erlaubnis läuft der Scan auch, nur die Benachrichtigung fehlt.
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Die erste Benachrichtigung hat Android vor der Erlaubnis verschluckt.
+        if (granted && model.state.value.screen == Screen.SCAN) ScanService.start(context)
+    }
+    LaunchedEffect(state.screen) {
+        if (state.screen == Screen.SCAN && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LaunchedEffect(state.trashRequest) {
         state.trashRequest?.let {
             model.trashRequestShown()
@@ -86,7 +101,8 @@ private fun App(state: UiState, model: MainViewModel) {
             model.messageShown()
         }
     }
-    BackHandler(enabled = state.screen != Screen.HOME, onBack = model::back)
+    // Während des Scans verlässt «Zurück» nur die App. Abbrechen geht über den Knopf.
+    BackHandler(enabled = state.screen == Screen.LOGIN || state.screen == Screen.RESULTS, onBack = model::back)
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

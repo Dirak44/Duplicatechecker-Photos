@@ -6,9 +6,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.core.content.edit
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import io.github.dirak44.duplicatechecker.ScanService
 import io.github.dirak44.duplicatechecker.data.DuplicateGroup
+import io.github.dirak44.duplicatechecker.data.HashCache
 import io.github.dirak44.duplicatechecker.data.MediaItem
 import io.github.dirak44.duplicatechecker.data.PhoneGallery
 import io.github.dirak44.duplicatechecker.data.ScanResult
@@ -21,16 +21,22 @@ import io.github.dirak44.duplicatechecker.data.parseNasAddress
 import io.github.dirak44.duplicatechecker.data.safeToDelete
 import io.github.dirak44.duplicatechecker.data.toggle
 import io.github.dirak44.duplicatechecker.data.without
+import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Source { PHONE, NAS }
 
@@ -52,6 +58,8 @@ data class UiState(
     val found: Int = 0,
     val doneBytes: Long = 0,
     val totalBytes: Long = 0,
+    /** Verbindung zum NAS unterbrochen, die App versucht es erneut. */
+    val waiting: Boolean = false,
     // Ergebnis
     val result: ScanResult? = null,
     val selected: Set<String> = emptySet(),
@@ -62,7 +70,13 @@ data class UiState(
         get() = result?.groups.orEmpty().flatMap(DuplicateGroup::items).filter { it.key in selected }
 }
 
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+class AppModel(private val app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val hashes = HashCache(File(app.filesDir, "hashes.txt"))
+
+    /** Ob die App gerade auf dem Bildschirm ist. Sonst meldet eine Benachrichtigung das Ende des Scans. */
+    var visible = false
+
     private val prefs = app.getSharedPreferences("nas", Context.MODE_PRIVATE)
     private val phone = PhoneGallery(app)
     private var nas: Synology? = null
@@ -92,6 +106,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun cancelScan() {
+        if (_state.value.screen == Screen.SCAN) back()
+    }
+
+    fun scanTimedOut() {
+        if (_state.value.screen != Screen.SCAN) return
+        back()
+        report("Scan unterbrochen", "Android begrenzt die Laufzeit im Hintergrund. Starte den Scan neu, er macht dort weiter.")
+    }
+
+    private fun report(title: String, text: String) {
+        if (visible) show(text) else ScanService.notifyDone(app, title, text)
+    }
+
     fun login(address: String, user: String, password: String, otp: String) {
         val base = try {
             parseNasAddress(address)
@@ -100,7 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (user.isBlank() || password.isEmpty()) return loginFailed("Bitte gib Benutzer und Passwort ein.")
         _state.update { it.copy(busy = true, loginError = null, address = address, user = user) }
-        scan = viewModelScope.launch {
+        scan = scope.launch {
             try {
                 val client = Synology(base, prefs.getString("cert:$base", null))
                 client.login(user.trim(), password, otp)
@@ -133,7 +161,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Vorschaubilder vom NAS nicht über die Abmeldung hinaus behalten.
         thumbnails.evictAll()
         _state.update { it.copy(signedIn = false, message = "Vom NAS abgemeldet.") }
-        viewModelScope.launch { client?.logout() }
+        scope.launch { client?.logout() }
     }
 
     fun startScan(source: Source) {
@@ -141,10 +169,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 screen = Screen.SCAN, source = source, found = 0, doneBytes = 0, totalBytes = 0,
+                waiting = false,
                 result = null, selected = emptySet(), message = null,
             )
         }
-        scan = viewModelScope.launch {
+        ScanService.start(app)
+        scan = scope.launch {
             guarded {
                 val items = list(source) { n -> _state.update { it.copy(found = n) } }
                 _state.update { it.copy(found = items.size) }
@@ -154,6 +184,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _state.update {
                     it.copy(screen = Screen.RESULTS, result = result, selected = defaultSelection(result.groups))
+                }
+                if (!visible) {
+                    val count = result.groups.size
+                    ScanService.notifyDone(
+                        app,
+                        "Scan fertig",
+                        when (count) {
+                            0 -> "Keine Duplikate gefunden."
+                            1 -> "1 Gruppe mit Duplikaten gefunden."
+                            else -> "$count Gruppen mit Duplikaten gefunden."
+                        },
+                    )
                 }
             }
         }
@@ -174,7 +216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val groups = before.result?.groups ?: return
         if (before.busy || before.selected.isEmpty()) return
         _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
+        scope.launch {
             guarded {
                 val items = safeToDelete(groups, before.selected, list(before.source) {})
                 if (items.isEmpty()) {
@@ -229,7 +271,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (source == Source.PHONE) phone.list() else nasOrThrow().list(onCount)
 
     private suspend fun hash(source: Source, item: MediaItem): String? =
-        if (source == Source.PHONE) phone.hash(item) else nasOrThrow().hash(item)
+        if (source == Source.PHONE) phone.hash(item) else nasHash(nasOrThrow(), item)
+
+    /** Lädt nur, was noch nicht bekannt ist, und übersteht kurze Verbindungsabbrüche. */
+    private suspend fun nasHash(client: Synology, item: MediaItem): String? {
+        // Der thumbKey ändert sich, sobald Synology eine geänderte Datei neu einliest.
+        val key = "${client.base}|${item.area}|${item.id}|${item.size}|${item.time}|${item.thumbKey}"
+        withContext(Dispatchers.IO) { hashes.get(key) }?.let { return it }
+        var attempt = 0
+        while (true) {
+            try {
+                val hash = client.hash(item)
+                _state.update { if (it.waiting) it.copy(waiting = false) else it }
+                if (hash != null && item.thumbKey.isNotEmpty()) withContext(Dispatchers.IO) { hashes.put(key, hash) }
+                return hash
+            } catch (e: IOException) {
+                if (e is SessionExpired || e is UntrustedCertificate || attempt == RETRY_SECONDS.size) throw e
+                _state.update { it.copy(waiting = true) }
+                delay(RETRY_SECONDS[attempt++] * 1000L)
+            }
+        }
+    }
 
     private fun nasOrThrow() = nas ?: throw SessionExpired()
 
@@ -241,10 +303,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: SessionExpired) {
             nas = null
+            notifyFailure(e.message.orEmpty())
             _state.update {
                 it.copy(screen = Screen.LOGIN, busy = false, signedIn = false, result = null, message = e.message)
             }
         } catch (e: IOException) {
+            notifyFailure(e.text())
             _state.update {
                 it.copy(
                     screen = if (it.screen == Screen.SCAN) Screen.HOME else it.screen,
@@ -253,6 +317,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    private fun notifyFailure(reason: String) {
+        if (_state.value.screen == Screen.SCAN && !visible) {
+            ScanService.notifyDone(app, "Scan unterbrochen", "$reason Ein neuer Scan macht dort weiter.")
+        }
+    }
+
+    private companion object {
+        val RETRY_SECONDS = listOf(3, 10, 30, 60, 120)
     }
 
     private fun IOException.text(): String = when (this) {

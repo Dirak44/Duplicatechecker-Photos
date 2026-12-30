@@ -41,7 +41,7 @@ class SynologyError(val code: Int, message: String) : IOException(message)
  * @param base Adresse aus [parseNasAddress]
  * @param trusted SHA-256 des vom Nutzer bestätigten Zertifikats
  */
-class Synology(private val base: String, private val trusted: String?) {
+class Synology(val base: String, private val trusted: String?) {
     private var sid: String? = null
     private var token: String? = null
     private val trust = PinnedTrust(trusted)

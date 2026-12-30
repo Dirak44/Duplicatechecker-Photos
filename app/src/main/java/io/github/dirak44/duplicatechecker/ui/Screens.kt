@@ -178,7 +178,13 @@ fun ScanScreen(state: UiState, onCancel: () -> Unit) {
         } else {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        Text("Lass die App während des Scans offen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.waiting) {
+            Text("Verbindung unterbrochen, neuer Versuch läuft …", color = MaterialTheme.colorScheme.error)
+        }
+        Text(
+            "Du kannst die App verlassen, der Scan läuft im Hintergrund weiter. Eine Benachrichtigung zeigt den Fortschritt.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         OutlinedButton(onClick = onCancel) { Text("Abbrechen") }
     }
 }

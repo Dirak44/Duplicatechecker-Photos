@@ -15,6 +15,13 @@ Android-App (ab Android 11), die doppelte Fotos und Videos findet und löscht.
 - Direkt vor dem Löschen prüft sie nochmals, ob die behaltene Kopie noch vorhanden ist.
 - Eigener und geteilter Bereich auf dem NAS werden getrennt verglichen, ebenso Handy und NAS.
 
+## Scan im Hintergrund
+
+- Der Scan läuft weiter, wenn man die App verlässt oder wegwischt. Eine Benachrichtigung zeigt Fortschritt und Ende.
+- Android erlaubt das ab Version 15 höchstens 6 Stunden pro Tag.
+- Prüfsummen vom NAS bleiben gespeichert. Ein neuer Scan lädt nur, was noch fehlt.
+- Das Ergebnis selbst liegt nur im Arbeitsspeicher. Beendet Android die App, braucht es Anmeldung und Scan erneut.
+
 ## Google Fotos
 
 Google lässt fremde Apps seit April 2025 nicht mehr auf die ganze Mediathek zugreifen und bietet kein Löschen an

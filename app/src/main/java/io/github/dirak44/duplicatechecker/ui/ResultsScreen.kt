@@ -47,7 +47,7 @@ import io.github.dirak44.duplicatechecker.data.DuplicateGroup
 import io.github.dirak44.duplicatechecker.data.MediaItem
 
 @Composable
-fun ResultsScreen(state: UiState, model: MainViewModel) {
+fun ResultsScreen(state: UiState, model: AppModel) {
     val result = state.result ?: return
     val context = LocalContext.current
     val chosen = remember(state.result, state.selected) { state.selectedItems }
@@ -137,7 +137,7 @@ fun ResultsScreen(state: UiState, model: MainViewModel) {
 }
 
 @Composable
-private fun GroupCard(group: DuplicateGroup, selected: Set<String>, model: MainViewModel) {
+private fun GroupCard(group: DuplicateGroup, selected: Set<String>, model: AppModel) {
     val context = LocalContext.current
     val first = group.items.first()
     Card(Modifier.fillMaxWidth()) {
@@ -161,7 +161,7 @@ private fun GroupCard(group: DuplicateGroup, selected: Set<String>, model: MainV
 }
 
 @Composable
-private fun Tile(item: MediaItem, delete: Boolean, model: MainViewModel) {
+private fun Tile(item: MediaItem, delete: Boolean, model: AppModel) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     val bitmap by produceState<Bitmap?>(null, item.key) { value = model.thumbnail(item) }
