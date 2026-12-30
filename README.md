@@ -42,3 +42,9 @@ Braucht das Android SDK 37.2 und Java 17 oder neuer.
 ```
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
+
+GitHub baut bei jedem Push eine APK: **Actions > APK bauen > Lauf öffnen > Artifacts**.
+
+Ohne hinterlegten Schlüssel ist das die Testversion. Jeder Bau ist dann anders unterschrieben, die alte Version muss
+also zuerst deinstalliert werden. Mit den Secrets `KEYSTORE_BASE64` und `KEYSTORE_PASSWORD` (PKCS12, Alias
+`duplicatechecker`) entsteht die signierte App. Sie lässt sich als Update installieren und erscheint unter **Releases**.
