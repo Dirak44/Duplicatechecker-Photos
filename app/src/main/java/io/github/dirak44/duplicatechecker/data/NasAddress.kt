@@ -1,5 +1,6 @@
 package io.github.dirak44.duplicatechecker.data
 
+import io.github.dirak44.duplicatechecker.R
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -11,17 +12,15 @@ private const val DSM_HTTPS_PORT = 5001
  */
 fun parseNasAddress(input: String): String {
     val text = input.trim().trimEnd('/')
-    require(text.isNotEmpty()) { "Bitte gib die Adresse deines NAS ein." }
-    require(!text.startsWith("http://", ignoreCase = true)) {
-        "Nur https ist erlaubt, damit dein Passwort verschlüsselt übertragen wird."
-    }
+    if (text.isEmpty()) throw UserError(R.string.address_missing)
+    if (text.startsWith("http://", ignoreCase = true)) throw UserError(R.string.address_http)
     val uri = try {
         URI(if ("://" in text) text else "https://$text")
     } catch (_: URISyntaxException) {
         null
     }
-    require(uri?.host != null && uri.scheme.equals("https", ignoreCase = true) && uri.userInfo == null) {
-        "Diese Adresse ist ungültig. Beispiel: 192.168.0.10"
+    if (uri?.host == null || !uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) {
+        throw UserError(R.string.address_invalid)
     }
     // Eine blosse Adresse meint den DSM-Port, eine ausgeschriebene https-Adresse den üblichen Port 443.
     val port = if (uri.port > 0) uri.port else if ("://" in text) 443 else DSM_HTTPS_PORT

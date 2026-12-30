@@ -15,7 +15,7 @@ android {
         targetSdk = 37
         // GitHub zählt mit jedem Bau hoch. Nur eine höhere Nummer lässt sich als Update installieren.
         versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 1
-        versionName = "0.1.0"
+        versionName = "0.2.0"
     }
 
     // Der Schlüssel liegt nie im Repo. Ohne ihn entsteht eine unsignierte Release-Version.
@@ -43,6 +43,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+    }
+
+    // Bietet die Sprachen der App auch in den Android-Einstellungen an.
+    androidResources {
+        generateLocaleConfig = true
     }
 
     buildFeatures {

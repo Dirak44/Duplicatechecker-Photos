@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Trouver les doublons</string>
+    <string name="home_text">Trouve les fichiers au contenu exactement identique. Il en reste toujours au moins un exemplaire.</string>
+    <string name="phone_title">Ce téléphone</string>
+    <string name="phone_text">Les photos qui se trouvent uniquement dans le cloud Google ne sont pas incluses.</string>
+    <string name="nas_title">NAS Synology</string>
+    <string name="nas_text">Photos et vidéos de Synology Photos, ou n\'importe quels fichiers de tes dossiers partagés.</string>
+    <string name="nas_signed_in">Connecté en tant que %1$s.</string>
+    <string name="scan_media">Analyser photos et vidéos</string>
+    <string name="scan_files">Analyser les fichiers</string>
+    <string name="sign_out">Se déconnecter</string>
+    <string name="signed_out">Déconnecté du NAS.</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_check">Rechercher des mises à jour</string>
+    <string name="update_title">Nouvelle version disponible</string>
+    <string name="update_text">Version %1$d, %2$s. L\'application se ferme pendant l\'installation.</string>
+    <string name="update_install">Télécharger et installer</string>
+    <string name="update_loading">Téléchargement …</string>
+    <string name="update_none">Tu as la dernière version.</string>
+    <string name="update_unreachable">GitHub est injoignable. Réessaie plus tard.</string>
+    <string name="update_damaged">Le téléchargement était endommagé. Réessaie.</string>
+    <string name="update_signature">Cette version est signée différemment et ne peut pas être installée.</string>
+    <string name="update_failed">La mise à jour n\'a pas pu être installée.</string>
+    <string name="update_debug">La version de test ne reçoit pas de mises à jour.</string>
+    <string name="folders_title">Choisir les dossiers</string>
+    <string name="folders_text">Les sous-dossiers sont inclus. Les fichiers de tous les dossiers choisis sont comparés entre eux. N\'inclus pas les sauvegardes si elles doivent rester complètes.</string>
+    <string name="folders_none">Ton utilisateur ne voit aucun dossier partagé dans File Station.</string>
+    <string name="folders_scan">Analyser les dossiers</string>
+    <string name="cancel">Annuler</string>
+    <string name="back">Retour</string>
+    <string name="show">Afficher</string>
+    <string name="hide">Masquer</string>
+    <string name="delete">Supprimer</string>
+    <string name="keep">Garder</string>
+    <string name="login_title">Se connecter au NAS</string>
+    <string name="login_text">Avec ton utilisateur Synology. Le mot de passe n\'est pas enregistré.</string>
+    <string name="login_address">Adresse, p. ex. 192.168.0.10</string>
+    <string name="login_user">Utilisateur</string>
+    <string name="login_password">Mot de passe</string>
+    <plurals name="characters">
+        <item quantity="one">%1$d caractère</item>
+        <item quantity="many">%1$d caractères</item>
+        <item quantity="other">%1$d caractères</item>
+    </plurals>
+    <string name="login_otp">Code 2FA, si activé</string>
+    <string name="login_otp_hint">Le code à 6 chiffres de ton application d\'authentification</string>
+    <string name="login_busy">Connexion en cours …</string>
+    <string name="login_button">Se connecter et continuer</string>
+    <string name="login_incomplete">Saisis l\'utilisateur et le mot de passe.</string>
+    <string name="login_400">Utilisateur ou mot de passe incorrect. (Erreur %1$d)</string>
+    <string name="login_401">Ce compte est désactivé. (Erreur %1$d)</string>
+    <string name="login_402">Ce compte n\'a pas le droit de se connecter ici. (Erreur %1$d)</string>
+    <string name="login_403">Utilisateur et mot de passe corrects. Il manque encore le code 2FA. (Erreur %1$d)</string>
+    <string name="login_404">Le code 2FA est incorrect ou expiré. (Erreur %1$d)</string>
+    <string name="login_406">Le NAS exige la 2FA. Configure-la d\'abord dans DSM. (Erreur %1$d)</string>
+    <string name="login_407">Le NAS a bloqué cette adresse IP après trop de tentatives. (Erreur %1$d)</string>
+    <string name="login_408">Le mot de passe a expiré. Change-le d\'abord dans DSM. (Erreur %1$d)</string>
+    <string name="login_other">Échec de la connexion. (Erreur %1$d)</string>
+    <string name="address_missing">Saisis l\'adresse de ton NAS.</string>
+    <string name="address_http">Seul https est autorisé, pour que ton mot de passe soit transmis chiffré.</string>
+    <string name="address_invalid">Cette adresse n\'est pas valable. Exemple : 192.168.0.10</string>
+    <string name="certificate_title">Confirmer le certificat</string>
+    <string name="certificate_text">Android ne peut pas vérifier l\'identité de ce NAS. C\'est normal si tu y accèdes par son adresse IP ou si le certificat a expiré. Ne lui fais confiance que dans ton propre réseau.\n\nNom : %1$s\nValable jusqu\'au : %2$s\nSHA-256 : %3$s</string>
+    <string name="certificate_trust">Faire confiance et se connecter</string>
+    <string name="session_expired">La session a expiré. Reconnecte-toi.</string>
+    <string name="nas_error">Le NAS signale l\'erreur %1$d.</string>
+    <string name="nas_forbidden">Ton utilisateur n\'a pas ce droit sur le NAS, par exemple pour File Station. (Erreur %1$d)</string>
+    <string name="nas_unreachable">Le NAS est injoignable. Vérifie l\'adresse et le Wi-Fi.</string>
+    <string name="not_a_nas">Aucun NAS Synology ne répond à cette adresse.</string>
+    <string name="unexpected_answer">Le NAS a envoyé une réponse inattendue.</string>
+    <string name="connection_failed">La connexion a échoué. (%1$s)</string>
+    <string name="gallery_error">Le stockage multimédia d\'Android ne répond pas.</string>
+    <string name="gallery_permission">Autorise l\'accès à toutes les photos et vidéos dans les paramètres pour que tout soit analysé.</string>
+    <string name="network_permission">Sans accès aux appareils du réseau, le NAS est injoignable.</string>
+    <string name="files_permission_title">Accès à tous les fichiers</string>
+    <string name="files_permission_text">Pour comparer les documents d\'autres applications, l\'accès à tous les fichiers est nécessaire. Active-le pour Duplicatechecker sur la page suivante, puis reviens en arrière.</string>
+    <string name="files_permission_open">Ouvrir les paramètres</string>
+    <string name="files_permission_missing">Sans accès à tous les fichiers, l\'application ne peut pas analyser de documents.</string>
+    <string name="scan_running">Analyse en cours</string>
+    <string name="scan_comparing">Comparaison des fichiers de même taille : %1$s sur %2$s</string>
+    <string name="scan_waiting">Connexion interrompue, nouvelle tentative …</string>
+    <string name="scan_background">Tu peux quitter l\'application, l\'analyse continue en arrière-plan. Une notification affiche la progression.</string>
+    <string name="scan_done">Analyse terminée</string>
+    <string name="scan_interrupted">Analyse interrompue</string>
+    <string name="scan_timeout">Android limite la durée en arrière-plan. Relance l\'analyse, elle reprend où elle s\'est arrêtée.</string>
+    <string name="scan_failed">%1$s Une nouvelle analyse reprend où elle s\'est arrêtée.</string>
+    <plurals name="found_media">
+        <item quantity="one">%1$d photo ou vidéo trouvée</item>
+        <item quantity="many">%1$d photos et vidéos trouvées</item>
+        <item quantity="other">%1$d photos et vidéos trouvées</item>
+    </plurals>
+    <plurals name="found_files">
+        <item quantity="one">%1$d fichier trouvé</item>
+        <item quantity="many">%1$d fichiers trouvés</item>
+        <item quantity="other">%1$d fichiers trouvés</item>
+    </plurals>
+    <string name="progress_title">Recherche de doublons</string>
+    <string name="progress">%1$d %%, %2$s sur %3$s</string>
+    <string name="channel_progress">Analyse en cours</string>
+    <string name="channel_done">Analyse terminée</string>
+    <string name="no_duplicates">Aucun doublon trouvé</string>
+    <plurals name="groups_found">
+        <item quantity="one">%1$d groupe de doublons</item>
+        <item quantity="many">%1$d groupes de doublons</item>
+        <item quantity="other">%1$d groupes de doublons</item>
+    </plurals>
+    <plurals name="checked">
+        <item quantity="one">%1$d fichier vérifié.</item>
+        <item quantity="many">%1$d fichiers vérifiés.</item>
+        <item quantity="other">%1$d fichiers vérifiés.</item>
+    </plurals>
+    <plurals name="unchecked">
+        <item quantity="one">%1$d n\'a pas pu être comparé.</item>
+        <item quantity="many">%1$d n\'ont pas pu être comparés.</item>
+        <item quantity="other">%1$d n\'ont pas pu être comparés.</item>
+    </plurals>
+    <plurals name="skipped_folders">
+        <item quantity="one">%1$d dossier n\'a pas pu être ouvert.</item>
+        <item quantity="many">%1$d dossiers n\'ont pas pu être ouverts.</item>
+        <item quantity="other">%1$d dossiers n\'ont pas pu être ouverts.</item>
+    </plurals>
+    <string name="choose_media">Touche une image pour choisir ce qui reste.</string>
+    <string name="choose_files">Vérifie les dossiers et touche ce qui doit disparaître. Rien n\'est encore choisi, car un même fichier peut être utile à plusieurs endroits.</string>
+    <string name="select_all">Choisir tous les doublons</string>
+    <string name="select_none">Aucun</string>
+    <plurals name="same_photos">
+        <item quantity="one">%1$d photo identique, %2$s</item>
+        <item quantity="many">%1$d photos identiques, %2$s chacune</item>
+        <item quantity="other">%1$d photos identiques, %2$s chacune</item>
+    </plurals>
+    <plurals name="same_videos">
+        <item quantity="one">%1$d vidéo identique, %2$s</item>
+        <item quantity="many">%1$d vidéos identiques, %2$s chacune</item>
+        <item quantity="other">%1$d vidéos identiques, %2$s chacune</item>
+    </plurals>
+    <plurals name="same_files">
+        <item quantity="one">%1$d fichier identique, %2$s</item>
+        <item quantity="many">%1$d fichiers identiques, %2$s chacun</item>
+        <item quantity="other">%1$d fichiers identiques, %2$s chacun</item>
+    </plurals>
+    <string name="area_personal">Espace personnel</string>
+    <string name="area_team">Espace partagé</string>
+    <plurals name="confirm_title">
+        <item quantity="one">Supprimer %1$d fichier ?</item>
+        <item quantity="many">Supprimer %1$d fichiers ?</item>
+        <item quantity="other">Supprimer %1$d fichiers ?</item>
+    </plurals>
+    <string name="confirm_frees">Cela libère %1$s.</string>
+    <string name="confirm_nas">La restauration n\'est possible que si la corbeille du dossier photo est activée sur le NAS. Sinon, la suppression est définitive.</string>
+    <string name="confirm_nas_files">La restauration n\'est possible que si la corbeille du dossier partagé est activée sur le NAS. Sinon, la suppression est définitive.</string>
+    <string name="confirm_phone_files">Tout reste 30 jours dans la corbeille d\'Android. Tu peux le restaurer par exemple avec « Files by Google ».</string>
+    <string name="deleting">Suppression …</string>
+    <string name="nothing_selected">Rien de sélectionné</string>
+    <string name="delete_count">Supprimer %1$d (%2$s)</string>
+    <plurals name="deleted">
+        <item quantity="one">%1$d doublon supprimé.</item>
+        <item quantity="many">%1$d doublons supprimés.</item>
+        <item quantity="other">%1$d doublons supprimés.</item>
+    </plurals>
+    <string name="deleted_partly">%1$d doublons sur %2$d supprimés.</string>
+    <string name="nothing_deleted">Rien n\'a été supprimé.</string>
+    <string name="files_changed">Les fichiers ont changé. Relance l\'analyse.</string>
+</resources>

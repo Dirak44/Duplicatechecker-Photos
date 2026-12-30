@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Trova duplicati</string>
+    <string name="home_text">Trova i file con contenuto esattamente identico. Ne resta sempre almeno una copia.</string>
+    <string name="phone_title">Questo telefono</string>
+    <string name="phone_text">Le foto presenti solo nel cloud di Google non sono incluse.</string>
+    <string name="nas_title">NAS Synology</string>
+    <string name="nas_text">Foto e video di Synology Photos oppure qualsiasi file delle tue cartelle condivise.</string>
+    <string name="nas_signed_in">Accesso effettuato come %1$s.</string>
+    <string name="scan_media">Analizza foto e video</string>
+    <string name="scan_files">Analizza file</string>
+    <string name="sign_out">Esci</string>
+    <string name="signed_out">Disconnesso dal NAS.</string>
+    <string name="version">Versione %1$s</string>
+    <string name="update_check">Cerca aggiornamenti</string>
+    <string name="update_title">Nuova versione disponibile</string>
+    <string name="update_text">Versione %1$d, %2$s. L\'app si chiude durante l\'installazione.</string>
+    <string name="update_install">Scarica e installa</string>
+    <string name="update_loading">Download in corso …</string>
+    <string name="update_none">Hai la versione più recente.</string>
+    <string name="update_unreachable">GitHub non è raggiungibile. Riprova più tardi.</string>
+    <string name="update_damaged">Il download era danneggiato. Riprova.</string>
+    <string name="update_signature">Questa versione ha una firma diversa e non può essere installata.</string>
+    <string name="update_failed">Non è stato possibile installare l\'aggiornamento.</string>
+    <string name="update_debug">La versione di prova non riceve aggiornamenti.</string>
+    <string name="folders_title">Scegli le cartelle</string>
+    <string name="folders_text">Le sottocartelle sono incluse. I file di tutte le cartelle scelte vengono confrontati tra loro. Escludi i backup se devono restare completi.</string>
+    <string name="folders_none">Il tuo utente non vede cartelle condivise in File Station.</string>
+    <string name="folders_scan">Analizza cartelle</string>
+    <string name="cancel">Annulla</string>
+    <string name="back">Indietro</string>
+    <string name="show">Mostra</string>
+    <string name="hide">Nascondi</string>
+    <string name="delete">Elimina</string>
+    <string name="keep">Conserva</string>
+    <string name="login_title">Accedi al NAS</string>
+    <string name="login_text">Con il tuo utente Synology. La password non viene salvata.</string>
+    <string name="login_address">Indirizzo, ad es. 192.168.0.10</string>
+    <string name="login_user">Utente</string>
+    <string name="login_password">Password</string>
+    <plurals name="characters">
+        <item quantity="one">%1$d carattere</item>
+        <item quantity="many">%1$d caratteri</item>
+        <item quantity="other">%1$d caratteri</item>
+    </plurals>
+    <string name="login_otp">Codice 2FA, se attivo</string>
+    <string name="login_otp_hint">Il codice a 6 cifre della tua app di autenticazione</string>
+    <string name="login_busy">Accesso in corso …</string>
+    <string name="login_button">Accedi e continua</string>
+    <string name="login_incomplete">Inserisci utente e password.</string>
+    <string name="login_400">Utente o password errati. (Errore %1$d)</string>
+    <string name="login_401">Questo account è disattivato. (Errore %1$d)</string>
+    <string name="login_402">Questo account non può accedere qui. (Errore %1$d)</string>
+    <string name="login_403">Utente e password sono corretti. Manca ancora il codice 2FA. (Errore %1$d)</string>
+    <string name="login_404">Il codice 2FA è errato o scaduto. (Errore %1$d)</string>
+    <string name="login_406">Il NAS richiede la 2FA. Configurala prima in DSM. (Errore %1$d)</string>
+    <string name="login_407">Il NAS ha bloccato questo indirizzo IP dopo troppi tentativi. (Errore %1$d)</string>
+    <string name="login_408">La password è scaduta. Cambiala prima in DSM. (Errore %1$d)</string>
+    <string name="login_other">Accesso non riuscito. (Errore %1$d)</string>
+    <string name="address_missing">Inserisci l\'indirizzo del tuo NAS.</string>
+    <string name="address_http">È consentito solo https, così la password viene trasmessa cifrata.</string>
+    <string name="address_invalid">Questo indirizzo non è valido. Esempio: 192.168.0.10</string>
+    <string name="certificate_title">Conferma certificato</string>
+    <string name="certificate_text">Android non può verificare l\'identità di questo NAS. È normale se lo raggiungi tramite il suo indirizzo IP o se il certificato è scaduto. Fidati solo nella tua rete.\n\nNome: %1$s\nValido fino al: %2$s\nSHA-256: %3$s</string>
+    <string name="certificate_trust">Autorizza e accedi</string>
+    <string name="session_expired">La sessione è scaduta. Accedi di nuovo.</string>
+    <string name="nas_error">Il NAS segnala l\'errore %1$d.</string>
+    <string name="nas_forbidden">Il tuo utente non ha questo diritto sul NAS, ad esempio per File Station. (Errore %1$d)</string>
+    <string name="nas_unreachable">Il NAS non è raggiungibile. Controlla indirizzo e Wi-Fi.</string>
+    <string name="not_a_nas">A questo indirizzo non risponde nessun NAS Synology.</string>
+    <string name="unexpected_answer">Il NAS ha inviato una risposta inattesa.</string>
+    <string name="connection_failed">Connessione non riuscita. (%1$s)</string>
+    <string name="gallery_error">L\'archivio multimediale di Android non risponde.</string>
+    <string name="gallery_permission">Consenti l\'accesso a tutte le foto e i video nelle impostazioni, così viene analizzato tutto.</string>
+    <string name="network_permission">Senza accesso ai dispositivi in rete il NAS non è raggiungibile.</string>
+    <string name="files_permission_title">Accesso a tutti i file</string>
+    <string name="files_permission_text">Per confrontare i documenti di altre app serve l\'accesso a tutti i file. Attivalo per Duplicatechecker nella pagina seguente, poi torna indietro.</string>
+    <string name="files_permission_open">Apri impostazioni</string>
+    <string name="files_permission_missing">Senza accesso a tutti i file l\'app non può analizzare documenti.</string>
+    <string name="scan_running">Analisi in corso</string>
+    <string name="scan_comparing">Confronto dei file della stessa dimensione: %1$s di %2$s</string>
+    <string name="scan_waiting">Connessione interrotta, nuovo tentativo …</string>
+    <string name="scan_background">Puoi uscire dall\'app, l\'analisi continua in background. Una notifica mostra l\'avanzamento.</string>
+    <string name="scan_done">Analisi completata</string>
+    <string name="scan_interrupted">Analisi interrotta</string>
+    <string name="scan_timeout">Android limita il tempo in background. Riavvia l\'analisi, riprende da dove si era fermata.</string>
+    <string name="scan_failed">%1$s Una nuova analisi riprende da dove si era fermata.</string>
+    <plurals name="found_media">
+        <item quantity="one">%1$d foto o video trovato</item>
+        <item quantity="many">%1$d foto e video trovati</item>
+        <item quantity="other">%1$d foto e video trovati</item>
+    </plurals>
+    <plurals name="found_files">
+        <item quantity="one">%1$d file trovato</item>
+        <item quantity="many">%1$d file trovati</item>
+        <item quantity="other">%1$d file trovati</item>
+    </plurals>
+    <string name="progress_title">Ricerca di duplicati</string>
+    <string name="progress">%1$d %%, %2$s di %3$s</string>
+    <string name="channel_progress">Analisi in corso</string>
+    <string name="channel_done">Analisi completata</string>
+    <string name="no_duplicates">Nessun duplicato trovato</string>
+    <plurals name="groups_found">
+        <item quantity="one">%1$d gruppo di duplicati</item>
+        <item quantity="many">%1$d gruppi di duplicati</item>
+        <item quantity="other">%1$d gruppi di duplicati</item>
+    </plurals>
+    <plurals name="checked">
+        <item quantity="one">%1$d file controllato.</item>
+        <item quantity="many">%1$d file controllati.</item>
+        <item quantity="other">%1$d file controllati.</item>
+    </plurals>
+    <plurals name="unchecked">
+        <item quantity="one">Impossibile confrontarne %1$d.</item>
+        <item quantity="many">Impossibile confrontarne %1$d.</item>
+        <item quantity="other">Impossibile confrontarne %1$d.</item>
+    </plurals>
+    <plurals name="skipped_folders">
+        <item quantity="one">Impossibile aprire %1$d cartella.</item>
+        <item quantity="many">Impossibile aprire %1$d cartelle.</item>
+        <item quantity="other">Impossibile aprire %1$d cartelle.</item>
+    </plurals>
+    <string name="choose_media">Tocca un\'immagine per scegliere cosa resta.</string>
+    <string name="choose_files">Controlla le cartelle e tocca ciò che va eliminato. Non è ancora selezionato nulla, perché lo stesso file può servire in più posti.</string>
+    <string name="select_all">Scegli tutti i duplicati</string>
+    <string name="select_none">Nessuno</string>
+    <plurals name="same_photos">
+        <item quantity="one">%1$d foto identica, %2$s</item>
+        <item quantity="many">%1$d foto identiche, %2$s ciascuna</item>
+        <item quantity="other">%1$d foto identiche, %2$s ciascuna</item>
+    </plurals>
+    <plurals name="same_videos">
+        <item quantity="one">%1$d video identico, %2$s</item>
+        <item quantity="many">%1$d video identici, %2$s ciascuno</item>
+        <item quantity="other">%1$d video identici, %2$s ciascuno</item>
+    </plurals>
+    <plurals name="same_files">
+        <item quantity="one">%1$d file identico, %2$s</item>
+        <item quantity="many">%1$d file identici, %2$s ciascuno</item>
+        <item quantity="other">%1$d file identici, %2$s ciascuno</item>
+    </plurals>
+    <string name="area_personal">Spazio personale</string>
+    <string name="area_team">Spazio condiviso</string>
+    <plurals name="confirm_title">
+        <item quantity="one">Eliminare %1$d file?</item>
+        <item quantity="many">Eliminare %1$d file?</item>
+        <item quantity="other">Eliminare %1$d file?</item>
+    </plurals>
+    <string name="confirm_frees">Così si liberano %1$s.</string>
+    <string name="confirm_nas">Il ripristino è possibile solo se sul NAS è attivo il cestino della cartella delle foto. Altrimenti l\'eliminazione è definitiva.</string>
+    <string name="confirm_nas_files">Il ripristino è possibile solo se sul NAS è attivo il cestino della cartella condivisa. Altrimenti l\'eliminazione è definitiva.</string>
+    <string name="confirm_phone_files">Tutto resta per 30 giorni nel cestino di Android. Puoi ripristinarlo ad esempio con «Files di Google».</string>
+    <string name="deleting">Eliminazione …</string>
+    <string name="nothing_selected">Niente selezionato</string>
+    <string name="delete_count">Elimina %1$d (%2$s)</string>
+    <plurals name="deleted">
+        <item quantity="one">%1$d duplicato eliminato.</item>
+        <item quantity="many">%1$d duplicati eliminati.</item>
+        <item quantity="other">%1$d duplicati eliminati.</item>
+    </plurals>
+    <string name="deleted_partly">%1$d duplicati su %2$d eliminati.</string>
+    <string name="nothing_deleted">Non è stato eliminato nulla.</string>
+    <string name="files_changed">I file sono cambiati. Avvia di nuovo l\'analisi.</string>
+</resources>

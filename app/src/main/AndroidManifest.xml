@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Ab Android 17 nötig, um das NAS im Heimnetz zu erreichen. -->
@@ -13,6 +14,14 @@
     <!-- Ohne diese Berechtigung entfernt Android den Aufnahmeort beim Lesen,
          und zwei verschiedene Dateien sähen gleich aus. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
+    <!-- Dokumente anderer Apps sieht Android sonst nicht. Nur für «Dateien scannen» auf dem Handy. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!-- Neue Versionen von GitHub installieren. Android fragt jedes Mal nach. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Scan im Hintergrund mit Benachrichtigung. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -41,5 +50,8 @@
             android:name=".ScanService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

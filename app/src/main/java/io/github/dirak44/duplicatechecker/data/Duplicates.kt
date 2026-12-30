@@ -11,51 +11,71 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.coroutineContext
 
-/** Ein Foto oder Video, egal ob vom Handy oder vom NAS. */
+enum class Kind { PHOTO, VIDEO, FILE }
+
+/** Dateien aus verschiedenen Bereichen werden nie miteinander verglichen, z. B. privat gegen geteilt. */
+enum class Area { PHONE, PHONE_FILES, NAS_PERSONAL, NAS_TEAM, NAS_FILES }
+
+/** Eine Datei, egal ob vom Handy oder vom NAS. */
 data class MediaItem(
     val key: String,
     val name: String,
     val size: Long,
-    /** Aufnahmezeit in Millisekunden, 0 wenn unbekannt. */
+    /** Aufnahme- oder Änderungszeit in Millisekunden, 0 wenn unbekannt. */
     val time: Long,
     val dateText: String,
-    /** Nur Dateien im selben Bereich gelten als Duplikate, z. B. nicht privat gegen geteilt. */
-    val area: String,
-    val isVideo: Boolean,
+    val area: Area,
+    val kind: Kind,
     val id: Long,
     val thumbId: Long = id,
     val thumbKey: String = "",
+    /** Ordner in Synology Photos, 0 wenn unbekannt. */
+    val folderId: Long = 0,
+    /** Lesbarer Ordner, nur bei Dateien. */
+    val folder: String = "",
+    /** Ändert sich mit jeder Änderung auf dem Handy. */
+    val generation: Long = 0,
 )
 
 /** Lauter inhaltlich identische Dateien. Die erste ist die älteste und wird vorgeschlagen zum Behalten. */
 data class DuplicateGroup(val hash: String, val items: List<MediaItem>)
 
-/** [unchecked]: Dateien mit gleicher Grösse, deren Inhalt sich nicht lesen liess. */
-data class ScanResult(val total: Int, val groups: List<DuplicateGroup>, val unchecked: Int)
+/**
+ * @property unchecked Dateien mit gleicher Grösse, deren Inhalt sich nicht lesen liess.
+ * @property skippedFolders Ordner, die sich nicht öffnen liessen.
+ */
+data class ScanResult(
+    val total: Int,
+    val groups: List<DuplicateGroup>,
+    val unchecked: Int,
+    val skippedFolders: Int = 0,
+)
 
 /**
  * Sucht Dateien mit exakt gleichem Inhalt. Nur Dateien gleicher Grösse werden ganz gelesen.
- * [hash] liefert null, wenn der Inhalt nicht sicher gelesen werden konnte.
+ * [hash] bekommt auch alle Dateien gleicher Grösse, damit es für sie dasselbe Verfahren wählen kann.
+ * Es liefert null, wenn der Inhalt nicht sicher gelesen werden konnte.
  */
 suspend fun findDuplicates(
     items: List<MediaItem>,
-    hash: suspend (MediaItem) -> String?,
+    hash: suspend (item: MediaItem, sameSize: List<MediaItem>) -> String?,
     onProgress: (done: Long, total: Long) -> Unit,
 ): ScanResult = coroutineScope {
     val candidates = items.filter { it.size > 0 }
         .groupBy { it.area to it.size }
         .values.filter { it.size > 1 }
-        .flatten()
-    val totalBytes = candidates.sumOf { it.size }
+    val totalBytes = candidates.sumOf { same -> same.sumOf { it.size } }
     val doneBytes = AtomicLong()
     onProgress(0, totalBytes)
 
     val limit = Semaphore(PARALLEL_READS)
-    val hashed = candidates.map { item ->
-        async {
-            val value = limit.withPermit { hash(item) }
-            onProgress(doneBytes.addAndGet(item.size), totalBytes)
-            item to value
+    val hashed = candidates.flatMap { same ->
+        same.map { item ->
+            async {
+                val value = limit.withPermit { hash(item, same) }
+                onProgress(doneBytes.addAndGet(item.size), totalBytes)
+                item to value
+            }
         }
     }.awaitAll()
 
@@ -72,9 +92,10 @@ private val keepOrder = compareBy<MediaItem>(
     { if (it.time > 0) it.time else Long.MAX_VALUE },
     { it.name.length },
     { it.id },
+    { it.key },
 )
 
-private const val PARALLEL_READS = 3
+private const val PARALLEL_READS = 4
 
 /** Vorauswahl: alles ausser der jeweils ersten Datei. */
 fun defaultSelection(groups: List<DuplicateGroup>): Set<String> =
@@ -107,15 +128,18 @@ fun safeToDelete(
 ): List<MediaItem> {
     val now = current.associateBy { it.key }
     return groups.flatMap { group ->
-        val present = group.items.filter { now[it.key]?.size == it.size }
+        val present = group.items.filter { now[it.key]?.sameContentAs(it) == true }
         val (delete, keep) = present.partition { it.key in selected }
         if (keep.isEmpty()) emptyList() else delete
     }
 }
 
-/** SHA-256 des Stroms, oder null, wenn die Länge nicht zur erwarteten Grösse passt. */
-suspend fun InputStream.sha256(expectedSize: Long): String? {
-    val digest = MessageDigest.getInstance("SHA-256")
+private fun MediaItem.sameContentAs(other: MediaItem) =
+    size == other.size && time == other.time && thumbKey == other.thumbKey
+
+/** Prüfsumme des Stroms, oder null, wenn die Länge nicht zur erwarteten Grösse passt. */
+suspend fun InputStream.checksum(expectedSize: Long, algorithm: String = "SHA-256"): String? {
+    val digest = MessageDigest.getInstance(algorithm)
     val buffer = ByteArray(256 * 1024)
     var length = 0L
     while (true) {

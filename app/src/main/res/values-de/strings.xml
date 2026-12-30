@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Duplikate finden</string>
+    <string name="home_text">Findet Dateien mit exakt gleichem Inhalt. Von jeder bleibt immer mindestens eine erhalten.</string>
+    <string name="phone_title">Dieses Handy</string>
+    <string name="phone_text">Fotos, die nur in der Google-Cloud liegen, sind nicht dabei.</string>
+    <string name="nas_title">Synology-NAS</string>
+    <string name="nas_text">Fotos und Videos aus Synology Photos oder beliebige Dateien aus deinen freigegebenen Ordnern.</string>
+    <string name="nas_signed_in">Angemeldet als %1$s.</string>
+    <string name="scan_media">Fotos und Videos scannen</string>
+    <string name="scan_files">Dateien scannen</string>
+    <string name="sign_out">Abmelden</string>
+    <string name="signed_out">Vom NAS abgemeldet.</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_check">Nach Updates suchen</string>
+    <string name="update_title">Neue Version verfügbar</string>
+    <string name="update_text">Version %1$d, %2$s. Die App schliesst sich beim Installieren.</string>
+    <string name="update_install">Herunterladen und installieren</string>
+    <string name="update_loading">Wird heruntergeladen …</string>
+    <string name="update_none">Du hast die neuste Version.</string>
+    <string name="update_unreachable">GitHub ist nicht erreichbar. Versuche es später nochmals.</string>
+    <string name="update_damaged">Der Download war beschädigt. Versuche es nochmals.</string>
+    <string name="update_signature">Diese Version ist anders unterschrieben und lässt sich nicht installieren.</string>
+    <string name="update_failed">Das Update liess sich nicht installieren.</string>
+    <string name="update_debug">Die Testversion bekommt keine Updates.</string>
+    <string name="folders_title">Ordner wählen</string>
+    <string name="folders_text">Unterordner sind dabei. Dateien aus allen gewählten Ordnern werden miteinander verglichen. Lass Backups weg, wenn sie vollständig bleiben sollen.</string>
+    <string name="folders_none">Dein Benutzer sieht in File Station keine freigegebenen Ordner.</string>
+    <string name="folders_scan">Ordner scannen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="back">Zurück</string>
+    <string name="show">Anzeigen</string>
+    <string name="hide">Verbergen</string>
+    <string name="delete">Löschen</string>
+    <string name="keep">Behalten</string>
+    <string name="login_title">Beim NAS anmelden</string>
+    <string name="login_text">Mit deinem Synology-Benutzer. Das Passwort wird nicht gespeichert.</string>
+    <string name="login_address">Adresse, z. B. 192.168.0.10</string>
+    <string name="login_user">Benutzer</string>
+    <string name="login_password">Passwort</string>
+    <plurals name="characters">
+        <item quantity="one">%1$d Zeichen</item>
+        <item quantity="other">%1$d Zeichen</item>
+    </plurals>
+    <string name="login_otp">2FA-Code, falls eingeschaltet</string>
+    <string name="login_otp_hint">Der 6-stellige Code aus deiner Authenticator-App</string>
+    <string name="login_busy">Anmeldung läuft …</string>
+    <string name="login_button">Anmelden und weiter</string>
+    <string name="login_incomplete">Bitte gib Benutzer und Passwort ein.</string>
+    <string name="login_400">Benutzer oder Passwort ist falsch. (Fehler %1$d)</string>
+    <string name="login_401">Dieses Konto ist deaktiviert. (Fehler %1$d)</string>
+    <string name="login_402">Dieses Konto darf sich hier nicht anmelden. (Fehler %1$d)</string>
+    <string name="login_403">Benutzer und Passwort stimmen. Es fehlt noch der 2FA-Code. (Fehler %1$d)</string>
+    <string name="login_404">Der 2FA-Code ist falsch oder abgelaufen. (Fehler %1$d)</string>
+    <string name="login_406">Das NAS verlangt 2FA. Richte sie zuerst in DSM ein. (Fehler %1$d)</string>
+    <string name="login_407">Das NAS hat diese IP-Adresse nach zu vielen Versuchen gesperrt. (Fehler %1$d)</string>
+    <string name="login_408">Das Passwort ist abgelaufen. Ändere es zuerst in DSM. (Fehler %1$d)</string>
+    <string name="login_other">Anmeldung fehlgeschlagen. (Fehler %1$d)</string>
+    <string name="address_missing">Bitte gib die Adresse deines NAS ein.</string>
+    <string name="address_http">Nur https ist erlaubt, damit dein Passwort verschlüsselt übertragen wird.</string>
+    <string name="address_invalid">Diese Adresse ist ungültig. Beispiel: 192.168.0.10</string>
+    <string name="certificate_title">Zertifikat bestätigen</string>
+    <string name="certificate_text">Android kann die Identität dieses NAS nicht prüfen. Das ist normal, wenn du es über seine IP-Adresse erreichst oder das Zertifikat abgelaufen ist. Vertraue ihm nur in deinem eigenen Netzwerk.\n\nName: %1$s\nGültig bis: %2$s\nSHA-256: %3$s</string>
+    <string name="certificate_trust">Vertrauen und anmelden</string>
+    <string name="session_expired">Die Anmeldung ist abgelaufen. Bitte melde dich neu an.</string>
+    <string name="nas_error">Das NAS meldet Fehler %1$d.</string>
+    <string name="nas_forbidden">Deinem Benutzer fehlt auf dem NAS das Recht dafür, zum Beispiel für File Station. (Fehler %1$d)</string>
+    <string name="nas_unreachable">Das NAS ist nicht erreichbar. Prüfe Adresse und WLAN.</string>
+    <string name="not_a_nas">Unter dieser Adresse antwortet kein Synology-NAS.</string>
+    <string name="unexpected_answer">Das NAS hat eine unerwartete Antwort geschickt.</string>
+    <string name="connection_failed">Die Verbindung ist fehlgeschlagen. (%1$s)</string>
+    <string name="gallery_error">Der Medienspeicher von Android antwortet nicht.</string>
+    <string name="gallery_permission">Erlaube in den Einstellungen den Zugriff auf alle Fotos und Videos, damit alles gescannt wird.</string>
+    <string name="network_permission">Ohne Zugriff auf Geräte im Netzwerk ist das NAS nicht erreichbar.</string>
+    <string name="files_permission_title">Zugriff auf alle Dateien</string>
+    <string name="files_permission_text">Um Dokumente anderer Apps zu vergleichen, braucht die App Zugriff auf alle Dateien. Schalte ihn auf der nächsten Seite für Duplicatechecker ein und geh dann zurück.</string>
+    <string name="files_permission_open">Einstellungen öffnen</string>
+    <string name="files_permission_missing">Ohne Zugriff auf alle Dateien kann die App keine Dokumente scannen.</string>
+    <string name="scan_running">Scan läuft</string>
+    <string name="scan_comparing">Gleich grosse Dateien vergleichen: %1$s von %2$s</string>
+    <string name="scan_waiting">Verbindung unterbrochen, neuer Versuch läuft …</string>
+    <string name="scan_background">Du kannst die App verlassen, der Scan läuft im Hintergrund weiter. Eine Benachrichtigung zeigt den Fortschritt.</string>
+    <string name="scan_done">Scan fertig</string>
+    <string name="scan_interrupted">Scan unterbrochen</string>
+    <string name="scan_timeout">Android begrenzt die Laufzeit im Hintergrund. Starte den Scan neu, er macht dort weiter.</string>
+    <string name="scan_failed">%1$s Ein neuer Scan macht dort weiter.</string>
+    <plurals name="found_media">
+        <item quantity="one">%1$d Foto oder Video gefunden</item>
+        <item quantity="other">%1$d Fotos und Videos gefunden</item>
+    </plurals>
+    <plurals name="found_files">
+        <item quantity="one">%1$d Datei gefunden</item>
+        <item quantity="other">%1$d Dateien gefunden</item>
+    </plurals>
+    <string name="progress_title">Suche nach Duplikaten</string>
+    <string name="progress">%1$d %%, %2$s von %3$s</string>
+    <string name="channel_progress">Laufender Scan</string>
+    <string name="channel_done">Scan beendet</string>
+    <string name="no_duplicates">Keine Duplikate gefunden</string>
+    <plurals name="groups_found">
+        <item quantity="one">%1$d Gruppe mit Duplikaten</item>
+        <item quantity="other">%1$d Gruppen mit Duplikaten</item>
+    </plurals>
+    <plurals name="checked">
+        <item quantity="one">%1$d Datei geprüft.</item>
+        <item quantity="other">%1$d Dateien geprüft.</item>
+    </plurals>
+    <plurals name="unchecked">
+        <item quantity="one">%1$d liess sich nicht vergleichen.</item>
+        <item quantity="other">%1$d liessen sich nicht vergleichen.</item>
+    </plurals>
+    <plurals name="skipped_folders">
+        <item quantity="one">%1$d Ordner liess sich nicht öffnen.</item>
+        <item quantity="other">%1$d Ordner liessen sich nicht öffnen.</item>
+    </plurals>
+    <string name="choose_media">Tippe auf ein Bild, um zu wählen, was bleibt.</string>
+    <string name="choose_files">Prüfe die Ordner und tippe an, was weg soll. Noch ist nichts gewählt, weil dieselbe Datei an mehreren Orten nötig sein kann.</string>
+    <string name="select_all">Alle Duplikate wählen</string>
+    <string name="select_none">Keine</string>
+    <plurals name="same_photos">
+        <item quantity="one">%1$d gleiches Foto, %2$s</item>
+        <item quantity="other">%1$d gleiche Fotos, je %2$s</item>
+    </plurals>
+    <plurals name="same_videos">
+        <item quantity="one">%1$d gleiches Video, %2$s</item>
+        <item quantity="other">%1$d gleiche Videos, je %2$s</item>
+    </plurals>
+    <plurals name="same_files">
+        <item quantity="one">%1$d gleiche Datei, %2$s</item>
+        <item quantity="other">%1$d gleiche Dateien, je %2$s</item>
+    </plurals>
+    <string name="area_personal">Mein Bereich</string>
+    <string name="area_team">Geteilter Bereich</string>
+    <plurals name="confirm_title">
+        <item quantity="one">%1$d Datei löschen?</item>
+        <item quantity="other">%1$d Dateien löschen?</item>
+    </plurals>
+    <string name="confirm_frees">Das gibt %1$s frei.</string>
+    <string name="confirm_nas">Wiederherstellen geht nur, wenn auf dem NAS der Papierkorb für den Foto-Ordner eingeschaltet ist. Sonst ist es endgültig.</string>
+    <string name="confirm_nas_files">Wiederherstellen geht nur, wenn auf dem NAS der Papierkorb für den freigegebenen Ordner eingeschaltet ist. Sonst ist es endgültig.</string>
+    <string name="confirm_phone_files">30 Tage lang liegt alles im Papierkorb von Android. Wiederherstellen kannst du es dort zum Beispiel mit «Files von Google».</string>
+    <string name="deleting">Wird gelöscht …</string>
+    <string name="nothing_selected">Nichts ausgewählt</string>
+    <string name="delete_count">%1$d löschen (%2$s)</string>
+    <plurals name="deleted">
+        <item quantity="one">%1$d Duplikat gelöscht.</item>
+        <item quantity="other">%1$d Duplikate gelöscht.</item>
+    </plurals>
+    <string name="deleted_partly">%1$d von %2$d Duplikaten gelöscht.</string>
+    <string name="nothing_deleted">Nichts gelöscht.</string>
+    <string name="files_changed">Die Dateien haben sich geändert. Bitte scanne neu.</string>
+</resources>

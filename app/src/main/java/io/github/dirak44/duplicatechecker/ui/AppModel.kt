@@ -3,18 +3,28 @@ package io.github.dirak44.duplicatechecker.ui
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.PackageInstaller
 import android.graphics.Bitmap
+import android.provider.MediaStore
 import android.util.LruCache
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.core.content.edit
+import io.github.dirak44.duplicatechecker.R
 import io.github.dirak44.duplicatechecker.ScanService
+import io.github.dirak44.duplicatechecker.data.Area
 import io.github.dirak44.duplicatechecker.data.DuplicateGroup
 import io.github.dirak44.duplicatechecker.data.HashCache
 import io.github.dirak44.duplicatechecker.data.MediaItem
+import io.github.dirak44.duplicatechecker.data.PhoneFiles
 import io.github.dirak44.duplicatechecker.data.PhoneGallery
 import io.github.dirak44.duplicatechecker.data.ScanResult
 import io.github.dirak44.duplicatechecker.data.SessionExpired
 import io.github.dirak44.duplicatechecker.data.Synology
 import io.github.dirak44.duplicatechecker.data.UntrustedCertificate
+import io.github.dirak44.duplicatechecker.data.Update
+import io.github.dirak44.duplicatechecker.data.Updater
+import io.github.dirak44.duplicatechecker.data.UserError
 import io.github.dirak44.duplicatechecker.data.defaultSelection
 import io.github.dirak44.duplicatechecker.data.findDuplicates
 import io.github.dirak44.duplicatechecker.data.parseNasAddress
@@ -31,16 +41,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 
-enum class Source { PHONE, NAS }
+/** @property files Dateien aller Art statt Fotos und Videos. */
+enum class Source(val onNas: Boolean, val files: Boolean) {
+    PHONE(onNas = false, files = false),
+    PHONE_FILES(onNas = false, files = true),
+    NAS(onNas = true, files = false),
+    NAS_FILES(onNas = true, files = true),
+}
 
-enum class Screen { HOME, LOGIN, SCAN, RESULTS }
+enum class Screen { HOME, LOGIN, FOLDERS, SCAN, RESULTS }
 
 data class UiState(
     val screen: Screen = Screen.HOME,
@@ -54,6 +70,14 @@ data class UiState(
     /** Bleibt stehen, bis der nächste Versuch startet. */
     val loginError: String? = null,
     val certificate: UntrustedCertificate? = null,
+    /** Freigegebene Ordner auf dem NAS, null solange sie laden. */
+    val folders: List<String>? = null,
+    val chosenFolders: Set<String> = emptySet(),
+    // Update
+    val version: String = "",
+    val update: Update? = null,
+    /** Bereits geladene Bytes, null wenn gerade nichts lädt. */
+    val updateBytes: Long? = null,
     // Scan
     val found: Int = 0,
     val doneBytes: Long = 0,
@@ -79,22 +103,102 @@ class AppModel(private val app: Application) {
 
     private val prefs = app.getSharedPreferences("nas", Context.MODE_PRIVATE)
     private val phone = PhoneGallery(app)
+    private val phoneFiles = PhoneFiles(app)
+    private val updater = Updater(app)
+    private var updating: Job? = null
     private var nas: Synology? = null
     private var scan: Job? = null
     private var pendingTrash: Set<String> = emptySet()
     private val thumbnails = LruCache<String, Bitmap>(200)
 
     private val _state = MutableStateFlow(
-        UiState(address = prefs.getString("address", "").orEmpty(), user = prefs.getString("user", "").orEmpty()),
+        UiState(
+            address = prefs.getString("address", "").orEmpty(),
+            user = prefs.getString("user", "").orEmpty(),
+            chosenFolders = prefs.getStringSet("folders", null).orEmpty().toSet(),
+            version = "${updater.versionName} (${updater.build})",
+        ),
     )
     val state = _state.asStateFlow()
 
+    init {
+        checkForUpdate(asked = false)
+    }
+
     fun messageShown() = _state.update { it.copy(message = null) }
 
-    fun show(message: String) = _state.update { it.copy(message = message) }
+    fun show(@StringRes message: Int) = show(text(message))
 
-    fun openNas() {
-        if (_state.value.signedIn) startScan(Source.NAS) else _state.update { it.copy(screen = Screen.LOGIN) }
+    private fun show(message: String) = _state.update { it.copy(message = message) }
+
+    fun openNas(source: Source) = when {
+        !_state.value.signedIn -> _state.update { it.copy(screen = Screen.LOGIN, source = source) }
+        source == Source.NAS_FILES -> openFolders()
+        else -> startScan(source)
+    }
+
+    private fun openFolders() {
+        scan?.cancel()
+        _state.update { it.copy(screen = Screen.FOLDERS, source = Source.NAS_FILES, folders = null) }
+        scan = scope.launch {
+            guarded {
+                val folders = nasOrThrow().shares()
+                _state.update { it.copy(folders = folders, chosenFolders = it.chosenFolders intersect folders.toSet()) }
+            }
+        }
+    }
+
+    fun toggleFolder(path: String) = _state.update {
+        it.copy(chosenFolders = if (path in it.chosenFolders) it.chosenFolders - path else it.chosenFolders + path)
+    }
+
+    fun scanFolders() {
+        prefs.edit { putStringSet("folders", _state.value.chosenFolders) }
+        startScan(Source.NAS_FILES)
+    }
+
+    /** [asked]: Der Nutzer hat selbst gefragt und will auch hören, wenn es nichts Neues gibt. */
+    fun checkForUpdate(asked: Boolean) {
+        // Die Testversion ist eine eigene App, für sie gibt es keine Releases.
+        if (app.packageName.endsWith(".debug")) {
+            if (asked) show(R.string.update_debug)
+            return
+        }
+        scope.launch {
+            try {
+                val update = updater.check()
+                _state.update { it.copy(update = update) }
+                if (update == null && asked) show(R.string.update_none)
+            } catch (_: IOException) {
+                if (asked) show(R.string.update_unreachable)
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val update = _state.value.update ?: return
+        if (_state.value.updateBytes != null) return
+        _state.update { it.copy(updateBytes = 0) }
+        updating = scope.launch {
+            try {
+                updater.install(update) { bytes -> _state.update { it.copy(updateBytes = bytes) } }
+            } catch (e: IOException) {
+                _state.update {
+                    it.copy(message = if (e is UserError) e.text() else text(R.string.update_unreachable))
+                }
+            } finally {
+                _state.update { it.copy(updateBytes = null) }
+            }
+        }
+    }
+
+    fun updateEnded(status: Int) {
+        when (status) {
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                show(R.string.update_signature)
+            else -> show(R.string.update_failed)
+        }
     }
 
     fun back() {
@@ -113,7 +217,7 @@ class AppModel(private val app: Application) {
     fun scanTimedOut() {
         if (_state.value.screen != Screen.SCAN) return
         back()
-        report("Scan unterbrochen", "Android begrenzt die Laufzeit im Hintergrund. Starte den Scan neu, er macht dort weiter.")
+        report(text(R.string.scan_interrupted), text(R.string.scan_timeout))
     }
 
     private fun report(title: String, text: String) {
@@ -123,20 +227,22 @@ class AppModel(private val app: Application) {
     fun login(address: String, user: String, password: String, otp: String) {
         val base = try {
             parseNasAddress(address)
-        } catch (e: IllegalArgumentException) {
-            return loginFailed(e.message)
+        } catch (e: UserError) {
+            return loginFailed(e.text())
         }
-        if (user.isBlank() || password.isEmpty()) return loginFailed("Bitte gib Benutzer und Passwort ein.")
+        if (user.isBlank() || password.isEmpty()) return loginFailed(text(R.string.login_incomplete))
         _state.update { it.copy(busy = true, loginError = null, address = address, user = user) }
         scan = scope.launch {
             try {
-                val client = Synology(base, prefs.getString("cert:$base", null))
+                val client = Synology(base, prefs.getString("cert:$base", null)) { waiting ->
+                    _state.update { if (it.waiting == waiting) it else it.copy(waiting = waiting) }
+                }
                 client.login(user.trim(), password, otp)
                 nas = client
                 // Das Passwort wird bewusst nirgends gespeichert.
                 prefs.edit { putString("address", address.trim()).putString("user", user.trim()) }
                 _state.update { it.copy(busy = false, signedIn = true) }
-                startScan(Source.NAS)
+                openNas(_state.value.source)
             } catch (e: UntrustedCertificate) {
                 _state.update { it.copy(busy = false, certificate = e) }
             } catch (e: IOException) {
@@ -160,12 +266,15 @@ class AppModel(private val app: Application) {
         nas = null
         // Vorschaubilder vom NAS nicht über die Abmeldung hinaus behalten.
         thumbnails.evictAll()
-        _state.update { it.copy(signedIn = false, message = "Vom NAS abgemeldet.") }
+        _state.update { it.copy(signedIn = false, message = text(R.string.signed_out)) }
         scope.launch { client?.logout() }
     }
 
     fun startScan(source: Source) {
         scan?.cancel()
+        // Ein Update würde den Scan beenden.
+        updating?.cancel()
+        nas?.patient = true
         _state.update {
             it.copy(
                 screen = Screen.SCAN, source = source, found = 0, doneBytes = 0, totalBytes = 0,
@@ -176,25 +285,33 @@ class AppModel(private val app: Application) {
         ScanService.start(app)
         scan = scope.launch {
             guarded {
-                val items = list(source) { n -> _state.update { it.copy(found = n) } }
-                _state.update { it.copy(found = items.size) }
-                val result = findDuplicates(items, { hash(source, it) }) { done, total ->
-                    // Drei Dateien laufen gleichzeitig, eine ältere Meldung darf den Stand nicht zurücksetzen.
-                    _state.update { it.copy(doneBytes = maxOf(done, it.doneBytes), totalBytes = total) }
+                var skippedFolders = 0
+                val onCount = { n: Int -> _state.update { it.copy(found = n) } }
+                val items = if (source == Source.NAS_FILES) {
+                    val (files, skipped) = nasOrThrow().listFiles(_state.value.chosenFolders, onCount)
+                    skippedFolders = skipped
+                    files
+                } else {
+                    list(source, onCount)
                 }
+                _state.update { it.copy(found = items.size) }
+                val result = findDuplicates(items, { item, same -> hash(source, item, same) }) { done, total ->
+                    // Mehrere Dateien laufen gleichzeitig, eine ältere Meldung darf den Stand nicht zurücksetzen.
+                    _state.update { it.copy(doneBytes = maxOf(done, it.doneBytes), totalBytes = total) }
+                }.copy(skippedFolders = skippedFolders)
                 _state.update {
-                    it.copy(screen = Screen.RESULTS, result = result, selected = defaultSelection(result.groups))
+                    it.copy(
+                        screen = Screen.RESULTS, result = result,
+                        // Gleiche Dokumente liegen oft mit Absicht in mehreren Ordnern. Da wählt der Nutzer selbst.
+                        selected = if (source.files) emptySet() else defaultSelection(result.groups),
+                    )
                 }
                 if (!visible) {
                     val count = result.groups.size
                     ScanService.notifyDone(
                         app,
-                        "Scan fertig",
-                        when (count) {
-                            0 -> "Keine Duplikate gefunden."
-                            1 -> "1 Gruppe mit Duplikaten gefunden."
-                            else -> "$count Gruppen mit Duplikaten gefunden."
-                        },
+                        text(R.string.scan_done),
+                        if (count == 0) text(R.string.no_duplicates) else plural(R.plurals.groups_found, count),
                     )
                 }
             }
@@ -216,19 +333,24 @@ class AppModel(private val app: Application) {
         val groups = before.result?.groups ?: return
         if (before.busy || before.selected.isEmpty()) return
         _state.update { it.copy(busy = true) }
+        nas?.patient = false
         scope.launch {
             guarded {
-                val items = safeToDelete(groups, before.selected, list(before.source) {})
+                val items = safeToDelete(groups, before.selected, current(before.source, groups))
                 if (items.isEmpty()) {
                     _state.update {
-                        it.copy(busy = false, message = "Die Dateien haben sich geändert. Bitte scanne neu.")
+                        it.copy(busy = false, message = text(R.string.files_changed))
                     }
                 } else if (before.source == Source.PHONE) {
                     val batch = items.take(PhoneGallery.MAX_TRASH)
                     pendingTrash = batch.mapTo(mutableSetOf()) { it.key }
                     _state.update { it.copy(trashRequest = phone.trashRequest(batch)) }
                 } else {
-                    val deleted = nasOrThrow().delete(items)
+                    val deleted = when (before.source) {
+                        Source.PHONE_FILES -> phoneFiles.trash(items)
+                        Source.NAS_FILES -> nasOrThrow().deleteFiles(items)
+                        else -> nasOrThrow().delete(items)
+                    }
                     finishDelete(deleted, before.selected.size)
                 }
             }
@@ -243,7 +365,7 @@ class AppModel(private val app: Application) {
         if (accepted) {
             finishDelete(asked, _state.value.selected.size)
         } else {
-            _state.update { it.copy(busy = false, message = "Nichts gelöscht.") }
+            _state.update { it.copy(busy = false, message = text(R.string.nothing_deleted)) }
         }
     }
 
@@ -253,9 +375,9 @@ class AppModel(private val app: Application) {
             result = it.result?.without(deleted),
             selected = it.selected - deleted,
             message = if (deleted.size == wanted) {
-                if (wanted == 1) "1 Duplikat gelöscht." else "$wanted Duplikate gelöscht."
+                plural(R.plurals.deleted, wanted)
             } else {
-                "${deleted.size} von $wanted Duplikaten gelöscht."
+                text(R.string.deleted_partly, deleted.size, wanted)
             },
         )
     }
@@ -263,35 +385,59 @@ class AppModel(private val app: Application) {
     suspend fun thumbnail(item: MediaItem): Bitmap? {
         val key = "${item.area}/${item.key}"
         thumbnails.get(key)?.let { return it }
-        val bitmap = if (_state.value.source == Source.PHONE) phone.thumbnail(item) else nas?.thumbnail(item)
+        val bitmap = when (_state.value.source) {
+            Source.PHONE -> phone.thumbnail(item)
+            Source.NAS -> nas?.thumbnail(item)
+            else -> null
+        }
         return bitmap?.also { thumbnails.put(key, it) }
     }
 
-    private suspend fun list(source: Source, onCount: (Int) -> Unit): List<MediaItem> =
-        if (source == Source.PHONE) phone.list() else nasOrThrow().list(onCount)
+    private suspend fun list(source: Source, onCount: (Int) -> Unit): List<MediaItem> = when (source) {
+        Source.PHONE -> phone.list()
+        Source.PHONE_FILES -> phoneFiles.list()
+        else -> nasOrThrow().list(onCount)
+    }
 
-    private suspend fun hash(source: Source, item: MediaItem): String? =
-        if (source == Source.PHONE) phone.hash(item) else nasHash(nasOrThrow(), item)
+    /** Der Stand direkt vor dem Löschen. Auf dem NAS reicht bei Dateien der Blick auf die betroffenen. */
+    private suspend fun current(source: Source, groups: List<DuplicateGroup>): List<MediaItem> =
+        if (source == Source.NAS_FILES) nasOrThrow().filesNow(groups.flatMap { it.items }) else list(source) {}
 
-    /** Lädt nur, was noch nicht bekannt ist, und übersteht kurze Verbindungsabbrüche. */
-    private suspend fun nasHash(client: Synology, item: MediaItem): String? {
-        // Der thumbKey ändert sich, sobald Synology eine geänderte Datei neu einliest.
-        val key = "${client.base}|${item.area}|${item.id}|${item.size}|${item.time}|${item.thumbKey}"
-        withContext(Dispatchers.IO) { hashes.get(key) }?.let { return it }
-        var attempt = 0
-        while (true) {
-            try {
-                val hash = client.hash(item)
-                _state.update { if (it.waiting) it.copy(waiting = false) else it }
-                if (hash != null && item.thumbKey.isNotEmpty()) withContext(Dispatchers.IO) { hashes.put(key, hash) }
-                return hash
-            } catch (e: IOException) {
-                if (e is SessionExpired || e is UntrustedCertificate || attempt == RETRY_SECONDS.size) throw e
-                _state.update { it.copy(waiting = true) }
-                delay(RETRY_SECONDS[attempt++] * 1000L)
+    /** Liest nur, was noch nicht bekannt ist. */
+    private suspend fun hash(source: Source, item: MediaItem, sameSize: List<MediaItem>): String? = when (source) {
+        Source.PHONE -> cached("${phoneKey(item)}|${phone.readsLocation}") { phone.hash(item) }
+        Source.PHONE_FILES -> cached(phoneKey(item)) { phoneFiles.hash(item) }
+        Source.NAS -> nasOrThrow().let { client ->
+            // Prüfsummen verschiedener Verfahren sind nie gleich. Gibt es aus einem früheren Scan SHA-256,
+            // braucht die ganze Gruppe SHA-256.
+            if (sameSize.any { known(photoKey(client, it)) != null }) {
+                cached(photoKey(client, item)) { client.sha256(item) }
+            } else {
+                cached(photoKey(client, item)?.plus("|md5")) { client.md5(item) }
             }
         }
+        Source.NAS_FILES -> nasOrThrow().let { client ->
+            cached("${client.base}|file|${item.key}|${item.size}|${item.time}") { client.fileHash(item) }
+        }
     }
+
+    // Die Version ändert sich, wenn Android den Medienspeicher neu aufbaut und die Nummern neu vergibt.
+    private fun phoneKey(item: MediaItem) =
+        "phone|${MediaStore.getVersion(app)}|${item.key}|${item.size}|${item.generation}"
+
+    /** Der thumbKey ändert sich, sobald Synology eine geänderte Datei neu einliest. Ohne ihn wird nichts gespeichert. */
+    private fun photoKey(client: Synology, item: MediaItem): String? {
+        if (item.thumbKey.isEmpty()) return null
+        // Diese Namen stehen seit der ersten Version so im Speicher.
+        val area = if (item.area == Area.NAS_PERSONAL) "Mein Bereich" else "Geteilter Bereich"
+        return "${client.base}|$area|${item.id}|${item.size}|${item.time}|${item.thumbKey}"
+    }
+
+    private suspend fun known(key: String?): String? =
+        key?.let { withContext(Dispatchers.IO) { hashes.get(it) } }
+
+    private suspend fun cached(key: String?, compute: suspend () -> String?): String? =
+        known(key) ?: compute()?.also { if (key != null) withContext(Dispatchers.IO) { hashes.put(key, it) } }
 
     private fun nasOrThrow() = nas ?: throw SessionExpired()
 
@@ -303,35 +449,42 @@ class AppModel(private val app: Application) {
             throw e
         } catch (e: SessionExpired) {
             nas = null
-            notifyFailure(e.message.orEmpty())
-            _state.update {
-                it.copy(screen = Screen.LOGIN, busy = false, signedIn = false, result = null, message = e.message)
-            }
-        } catch (e: IOException) {
             notifyFailure(e.text())
             _state.update {
-                it.copy(
-                    screen = if (it.screen == Screen.SCAN) Screen.HOME else it.screen,
-                    busy = false,
-                    message = e.text(),
-                )
+                it.copy(screen = Screen.LOGIN, busy = false, signedIn = false, result = null, message = e.text())
             }
+        } catch (e: IOException) {
+            failed(e.text())
+        } catch (_: JSONException) {
+            failed(text(R.string.unexpected_answer))
+        }
+    }
+
+    private fun failed(reason: String) {
+        notifyFailure(reason)
+        _state.update {
+            it.copy(
+                screen = if (it.screen == Screen.SCAN || it.screen == Screen.FOLDERS) Screen.HOME else it.screen,
+                busy = false,
+                message = reason,
+            )
         }
     }
 
     private fun notifyFailure(reason: String) {
         if (_state.value.screen == Screen.SCAN && !visible) {
-            ScanService.notifyDone(app, "Scan unterbrochen", "$reason Ein neuer Scan macht dort weiter.")
+            ScanService.notifyDone(app, text(R.string.scan_interrupted), text(R.string.scan_failed, reason))
         }
-    }
-
-    private companion object {
-        val RETRY_SECONDS = listOf(3, 10, 30, 60, 120)
     }
 
     private fun IOException.text(): String = when (this) {
         is ConnectException, is SocketTimeoutException, is UnknownHostException ->
-            "Das NAS ist nicht erreichbar. Prüfe Adresse und WLAN."
-        else -> message ?: "Die Verbindung ist fehlgeschlagen."
+            text(R.string.nas_unreachable)
+        is UserError -> app.getString(text, *args)
+        else -> text(R.string.connection_failed, message.orEmpty())
     }
+
+    private fun text(@StringRes id: Int, vararg args: Any): String = app.getString(id, *args)
+
+    private fun plural(@PluralsRes id: Int, count: Int): String = app.resources.getQuantityString(id, count, count)
 }

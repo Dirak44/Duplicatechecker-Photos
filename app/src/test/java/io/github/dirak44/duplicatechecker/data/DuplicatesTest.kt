@@ -7,11 +7,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DuplicatesTest {
-    private fun item(id: Long, size: Long = 10, time: Long = id, area: String = "a", name: String = "$id.jpg") =
-        MediaItem("k$id", name, size, time, "", area, false, id)
+    private fun item(id: Long, size: Long = 10, time: Long = id, area: Area = Area.PHONE, name: String = "$id.jpg") =
+        MediaItem("k$id", name, size, time, "", area, Kind.PHOTO, id)
 
     private fun scan(items: List<MediaItem>, hash: (MediaItem) -> String?) =
-        runBlocking { findDuplicates(items, { hash(it) }) { _, _ -> } }
+        runBlocking { findDuplicates(items, { item, _ -> hash(item) }) { _, _ -> } }
 
     @Test
     fun `gleiche Groesse aber anderer Inhalt ist kein Duplikat`() {
@@ -27,7 +27,7 @@ class DuplicatesTest {
 
     @Test
     fun `verschiedene Bereiche werden nie verglichen`() {
-        assertTrue(scan(listOf(item(1), item(2, area = "b"))) { "x" }.groups.isEmpty())
+        assertTrue(scan(listOf(item(1), item(2, area = Area.NAS_TEAM))) { "x" }.groups.isEmpty())
     }
 
     @Test
@@ -58,15 +58,16 @@ class DuplicatesTest {
         assertEquals(listOf("k2", "k3"), safeToDelete(groups, selected, listOf(item(1), item(2), item(3))).map { it.key })
         assertTrue(safeToDelete(groups, selected, listOf(item(2), item(3))).isEmpty())
         assertTrue(safeToDelete(groups, selected, listOf(item(1, size = 5), item(2), item(3))).isEmpty())
+        assertTrue(safeToDelete(groups, selected, listOf(item(1, time = 5), item(2), item(3))).isEmpty())
     }
 
     @Test
     fun `abgeschnittener Inhalt ergibt keinen Hash`() = runBlocking {
-        assertNull("abc".byteInputStream().sha256(4))
-        assertNull("abc".byteInputStream().sha256(2))
+        assertNull("abc".byteInputStream().checksum(4))
+        assertNull("abc".byteInputStream().checksum(2))
         assertEquals(
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-            "abc".byteInputStream().sha256(3),
+            "abc".byteInputStream().checksum(3),
         )
     }
 }

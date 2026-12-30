@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
+import io.github.dirak44.duplicatechecker.R
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -21,20 +22,21 @@ class PhoneGallery(private val context: Context) {
     private val resolver = context.contentResolver
 
     suspend fun list(): List<MediaItem> = withContext(Dispatchers.IO) {
-        query(IMAGES, isVideo = false) + query(VIDEOS, isVideo = true)
+        query(IMAGES, Kind.PHOTO) + query(VIDEOS, Kind.VIDEO)
     }
 
-    private fun query(collection: Uri, isVideo: Boolean): List<MediaItem> {
+    private fun query(collection: Uri, kind: Kind): List<MediaItem> {
         val columns = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_TAKEN,
             MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.GENERATION_MODIFIED,
         )
         val format = DateFormat.getDateInstance(DateFormat.MEDIUM)
         val cursor = resolver.query(collection, columns, null, null, null)
-            ?: throw IOException("Die Galerie antwortet nicht.")
+            ?: throw UserError(R.string.gallery_error)
         return cursor.use {
             buildList {
                 while (it.moveToNext()) {
@@ -42,14 +44,15 @@ class PhoneGallery(private val context: Context) {
                     val time = it.getLong(3).takeIf { t -> t > 0 } ?: (it.getLong(4) * 1000)
                     add(
                         MediaItem(
-                            key = "${if (isVideo) "v" else "i"}$id",
+                            key = "${if (kind == Kind.VIDEO) "v" else "i"}$id",
                             name = it.getString(1).orEmpty(),
                             size = it.getLong(2),
                             time = time,
                             dateText = format.format(Date(time)),
-                            area = "Handy",
-                            isVideo = isVideo,
+                            area = Area.PHONE,
+                            kind = kind,
                             id = id,
+                            generation = it.getLong(5),
                         ),
                     )
                 }
@@ -59,7 +62,7 @@ class PhoneGallery(private val context: Context) {
 
     suspend fun hash(item: MediaItem): String? = withContext(Dispatchers.IO) {
         try {
-            resolver.openInputStream(originalUri(item))?.use { it.sha256(item.size) }
+            resolver.openInputStream(originalUri(item))?.use { it.checksum(item.size) }
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
@@ -67,12 +70,14 @@ class PhoneGallery(private val context: Context) {
         }
     }
 
-    /** Mit Aufnahmeort lesen, falls erlaubt. Sonst wären Dateien gleich, die sich nur im Ort unterscheiden. */
-    private fun originalUri(item: MediaItem): Uri {
-        val allowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+    /** Ohne diese Erlaubnis entfernt Android den Aufnahmeort beim Lesen, die Prüfsumme ist dann eine andere. */
+    val readsLocation: Boolean
+        get() = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        return if (allowed && !item.isVideo) MediaStore.setRequireOriginal(item.uri) else item.uri
-    }
+
+    /** Mit Aufnahmeort lesen, falls erlaubt. Sonst wären Dateien gleich, die sich nur im Ort unterscheiden. */
+    private fun originalUri(item: MediaItem): Uri =
+        if (readsLocation && item.kind == Kind.PHOTO) MediaStore.setRequireOriginal(item.uri) else item.uri
 
     suspend fun thumbnail(item: MediaItem): Bitmap? = withContext(Dispatchers.IO) {
         try {
@@ -87,7 +92,7 @@ class PhoneGallery(private val context: Context) {
         MediaStore.createTrashRequest(resolver, items.map { it.uri }, true)
 
     private val MediaItem.uri: Uri
-        get() = ContentUris.withAppendedId(if (isVideo) VIDEOS else IMAGES, id)
+        get() = ContentUris.withAppendedId(if (kind == Kind.VIDEO) VIDEOS else IMAGES, id)
 
     companion object {
         private val IMAGES = MediaStore.Images.Media.EXTERNAL_CONTENT_URI

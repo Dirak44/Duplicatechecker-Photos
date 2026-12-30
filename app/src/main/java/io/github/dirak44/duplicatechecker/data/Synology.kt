@@ -3,6 +3,7 @@ package io.github.dirak44.duplicatechecker.data
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import io.github.dirak44.duplicatechecker.R
 import java.io.IOException
 import java.io.InputStream
 import java.net.URL
@@ -14,6 +15,9 @@ import java.security.cert.X509Certificate
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
@@ -21,6 +25,13 @@ import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -28,24 +39,43 @@ import org.json.JSONObject
 
 /** Das NAS weist sich mit einem Zertifikat aus, dem Android nicht vertraut. Der Nutzer muss es bestätigen. */
 class UntrustedCertificate(val fingerprint: String, val subject: String, val validUntil: String) :
-    IOException("Zertifikat nicht vertrauenswürdig")
+    IOException("untrusted certificate")
 
-class SessionExpired : IOException("Die Anmeldung ist abgelaufen. Bitte melde dich neu an.")
+class SessionExpired : UserError(R.string.session_expired)
 
-class SynologyError(val code: Int, message: String) : IOException(message)
+class SynologyError(val code: Int, text: Int = R.string.nas_error) : UserError(text, code)
 
 /**
- * Zugriff auf Synology Photos über dieselbe Schnittstelle wie dessen Weboberfläche.
- * Synology dokumentiert sie nicht offiziell. Darum wird jede Löschung danach nachgeprüft.
+ * Zugriff auf Synology Photos und File Station über dieselbe Schnittstelle wie deren Weboberflächen.
+ * Die von Synology Photos ist nicht offiziell dokumentiert. Darum wird jede Löschung danach nachgeprüft.
  *
  * @param base Adresse aus [parseNasAddress]
  * @param trusted SHA-256 des vom Nutzer bestätigten Zertifikats
+ * @param onWaiting meldet, ob die App gerade auf eine unterbrochene Verbindung wartet
  */
-class Synology(val base: String, private val trusted: String?) {
+class Synology(
+    val base: String,
+    private val trusted: String?,
+    private val onWaiting: (Boolean) -> Unit = {},
+) {
+    /** Während eines Scans kurze Verbindungsabbrüche überstehen, statt sofort aufzugeben. */
+    @Volatile
+    var patient = false
+
     private var sid: String? = null
     private var token: String? = null
     private val trust = PinnedTrust(trusted)
     private val sockets = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
+
+    // Immer derselbe Prüfer, sonst baut Android für jede Anfrage eine neue Verbindung auf.
+    private val hostnames = HttpsURLConnection.getDefaultHostnameVerifier().let { default ->
+        HostnameVerifier { host, session ->
+            default.verify(host, session) ||
+                (session.peerCertificates.first() as X509Certificate).fingerprint() == trusted
+        }
+    }
+    private val folders = ConcurrentHashMap<String, String>()
+    private val checksumFailures = AtomicInteger()
 
     suspend fun login(user: String, password: String, otp: String) = withContext(Dispatchers.IO) {
         val params = buildMap {
@@ -58,7 +88,7 @@ class Synology(val base: String, private val trusted: String?) {
         val data = try {
             call("SYNO.API.Auth", 7, "login", params)
         } catch (e: SynologyError) {
-            throw SynologyError(e.code, loginMessage(e.code))
+            throw SynologyError(e.code, loginReason(e.code))
         }
         sid = data.getString("sid")
         token = data.optString("synotoken").ifEmpty { null }
@@ -86,14 +116,16 @@ class Synology(val base: String, private val trusted: String?) {
         own + team
     }
 
-    private fun listSpace(space: Space, onCount: (Int) -> Unit): List<MediaItem> {
+    private suspend fun listSpace(space: Space, onCount: (Int) -> Unit): List<MediaItem> {
         val items = LinkedHashMap<String, MediaItem>()
         var offset = 0
         while (true) {
-            val data = call(
-                "${space.api}.Browse.Item", 1, "list",
-                mapOf("offset" to "$offset", "limit" to "$PAGE", "additional" to "[\"thumbnail\"]"),
-            )
+            val data = retrying {
+                call(
+                    "${space.api}.Browse.Item", 1, "list",
+                    mapOf("offset" to "$offset", "limit" to "$PAGE", "additional" to "[\"thumbnail\"]"),
+                )
+            }
             val page = data.getJSONArray("list")
             for (i in 0 until page.length()) {
                 parseItem(page.getJSONObject(i), space).let { items[it.key] = it }
@@ -104,14 +136,195 @@ class Synology(val base: String, private val trusted: String?) {
         }
     }
 
-    suspend fun hash(item: MediaItem): String? = withContext(Dispatchers.IO) {
+    /** SHA-256 über den heruntergeladenen Inhalt. */
+    suspend fun sha256(item: MediaItem): String? = download(item, "SHA-256")
+
+    /**
+     * MD5 des ganzen Inhalts. Grosse Dateien rechnet das NAS selbst, das spart den Download.
+     * Geht das nicht, etwa ohne Recht auf File Station, lädt die App die Datei herunter.
+     */
+    suspend fun md5(item: MediaItem): String? {
+        if (item.size >= SMALL_FILE && checksumFailures.get() < MAX_CHECKSUM_FAILURES) {
+            val onNas = try {
+                // Nur wenn dort eine Datei gleicher Grösse liegt, ist es sicher die richtige.
+                pathOf(item)?.takeIf { fileInfo(it)?.size == item.size }?.let { remoteMd5(it) }
+            } catch (_: UserError) {
+                null
+            }
+            if (onNas != null) {
+                checksumFailures.set(0)
+                return onNas
+            }
+            checksumFailures.incrementAndGet()
+        }
+        return download(item, "MD5")?.asMd5()
+    }
+
+    private suspend fun download(item: MediaItem, algorithm: String): String? = withContext(Dispatchers.IO) {
         try {
-            open(
-                "${item.space.api}.Download", 1, "download",
-                mapOf("unit_id" to "[${item.thumbId}]", "force_download" to "true"),
-            ).use { it.sha256(item.size) }
+            retrying {
+                open(
+                    "${item.space.api}.Download", 1, "download",
+                    mapOf("unit_id" to "[${item.thumbId}]", "force_download" to "true"),
+                ).use { it.checksum(item.size, algorithm) }
+            }
         } catch (_: SynologyError) {
             null
+        }
+    }
+
+    /** Der Pfad in File Station: Synology Photos kennt nur den Pfad innerhalb seines Bereichs. */
+    private suspend fun pathOf(item: MediaItem): String? {
+        if (item.folderId == 0L) return null
+        val folder = folders["${item.area}${item.folderId}"] ?: withContext(Dispatchers.IO) {
+            retrying { call("${item.space.api}.Browse.Folder", 1, "get", mapOf("id" to "${item.folderId}")) }
+                .optJSONObject("folder")?.optString("name").orEmpty()
+        }.also { folders["${item.area}${item.folderId}"] = it }
+        if (!folder.startsWith("/")) return null
+        return "${item.space.root}${folder.trimEnd('/')}/${item.name}"
+    }
+
+    /** Freigegebene Ordner, die dieser Benutzer in File Station sieht. */
+    suspend fun shares(): List<String> = withContext(Dispatchers.IO) {
+        val shares = call("SYNO.FileStation.List", 2, "list_share", emptyMap()).getJSONArray("shares").objects()
+            .map { it.getString("path") }
+        // «homes» enthält auch das eigene «home». Dieselbe Datei sähe sonst wie ein Duplikat aus.
+        if ("/home" in shares) shares - "/homes" else shares
+    }
+
+    /** Alle Dateien in [roots] samt Unterordnern und die Zahl der Ordner, die sich nicht öffnen liessen. */
+    suspend fun listFiles(roots: Collection<String>, onCount: (Int) -> Unit): Pair<List<MediaItem>, Int> =
+        withContext(Dispatchers.IO) {
+            val files = LinkedHashMap<String, MediaItem>()
+            var skipped = 0
+            val limit = Semaphore(PARALLEL_FOLDERS)
+            var level = roots.toList()
+            while (level.isNotEmpty()) {
+                val pages = coroutineScope {
+                    level.map { folder -> async { limit.withPermit { listFolder(folder) } } }.awaitAll()
+                }
+                skipped += pages.count { it == null }
+                val entries = pages.filterNotNull().flatten()
+                // Ein Pfad auf der Festplatte zählt nur einmal, auch wenn er über zwei Ordner erreichbar ist.
+                entries.mapNotNull { it.item }.forEach { files.putIfAbsent(it.thumbKey, it) }
+                onCount(files.size)
+                level = entries.mapNotNull { it.subfolder }
+            }
+            files.values.toList() to skipped
+        }
+
+    private suspend fun listFolder(folder: String): List<Entry>? {
+        val entries = mutableListOf<Entry>()
+        while (true) {
+            val page = try {
+                retrying {
+                    call(
+                        "SYNO.FileStation.List", 2, "list",
+                        mapOf(
+                            "folder_path" to quote(folder),
+                            "offset" to "${entries.size}", "limit" to "$PAGE", "additional" to FILE_DETAILS,
+                        ),
+                    )
+                }.getJSONArray("files").objects()
+            } catch (_: SynologyError) {
+                return null
+            }
+            page.mapTo(entries, ::parseFile)
+            if (page.size < PAGE) return entries
+        }
+    }
+
+    suspend fun fileHash(item: MediaItem): String? = try {
+        remoteMd5(item.key)
+    } catch (_: SynologyError) {
+        null
+    }
+
+    /** Der jetzige Stand dieser Dateien. Was es nicht mehr gibt, fehlt. */
+    suspend fun filesNow(items: List<MediaItem>): List<MediaItem> = coroutineScope {
+        val limit = Semaphore(PARALLEL_FOLDERS)
+        items.map { async { limit.withPermit { fileInfo(it.key) } } }.awaitAll().filterNotNull()
+    }
+
+    /** null heisst: Diese Datei gibt es sicher nicht. Andere Fehler werden geworfen. */
+    private suspend fun fileInfo(path: String): MediaItem? = withContext(Dispatchers.IO) {
+        try {
+            val files = retrying {
+                call(
+                    "SYNO.FileStation.List", 2, "getinfo",
+                    mapOf("path" to quoteAll(listOf(path)), "additional" to FILE_DETAILS),
+                )
+            }.getJSONArray("files").objects()
+            val file = files.firstOrNull() ?: throw SynologyError(0)
+            val code = file.optInt("code")
+            if (code != 0 || file.optJSONObject("additional")?.has("size") != true) throw SynologyError(code)
+            parseFile(file).item
+        } catch (e: SynologyError) {
+            if (e.code == NO_SUCH_FILE) null else throw e
+        }
+    }
+
+    private suspend fun remoteMd5(path: String): String? =
+        retrying { runTask("SYNO.FileStation.MD5", mapOf("file_path" to quote(path))) }
+            .optString("md5").takeIf { it.length == 32 }?.lowercase()?.asMd5()
+
+    /** Startet eine Aufgabe auf dem NAS und wartet, bis sie fertig ist. */
+    private suspend fun runTask(api: String, params: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
+        val task = mapOf("taskid" to quote(call(api, 2, "start", params).getString("taskid")))
+        var finished = false
+        try {
+            var pause = 50L
+            var status = call(api, 2, "status", task)
+            while (!status.optBoolean("finished")) {
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(1000)
+                status = call(api, 2, "status", task)
+            }
+            finished = true
+            status
+        } finally {
+            // Nach dem Abbrechen soll das NAS nicht weiterrechnen.
+            if (!finished) {
+                withContext(NonCancellable) {
+                    try {
+                        call(api, 2, "stop", task)
+                    } catch (_: IOException) {
+                        // Dann läuft diese eine Aufgabe auf dem NAS noch zu Ende.
+                    }
+                }
+            }
+        }
+    }
+
+    /** Löscht in File Station und liefert nur, was danach wirklich weg ist. */
+    suspend fun deleteFiles(items: List<MediaItem>): Set<String> {
+        var failure: SynologyError? = null
+        for (chunk in items.chunked(DELETE_BATCH)) {
+            try {
+                val paths = quoteAll(chunk.map { it.key })
+                runTask("SYNO.FileStation.Delete", mapOf("path" to paths, "recursive" to "false"))
+            } catch (e: SynologyError) {
+                failure = e
+            }
+        }
+        val left = filesNow(items).mapTo(mutableSetOf()) { it.key }
+        val gone = items.map { it.key }.filterTo(mutableSetOf()) { it !in left }
+        if (gone.isEmpty() && failure != null) throw failure
+        return gone
+    }
+
+    private suspend fun <T> retrying(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                val value = block()
+                if (attempt > 0) onWaiting(false)
+                return value
+            } catch (e: IOException) {
+                if (!patient || e is UserError || e is UntrustedCertificate || attempt == RETRY_SECONDS.size) throw e
+                onWaiting(true)
+                delay(RETRY_SECONDS[attempt++] * 1000L)
+            }
         }
     }
 
@@ -122,7 +335,7 @@ class Synology(val base: String, private val trusted: String?) {
                 "${item.space.api}.Thumbnail", 1, "get",
                 mapOf(
                     "id" to "${item.thumbId}",
-                    "cache_key" to JSONObject.quote(item.thumbKey),
+                    "cache_key" to quote(item.thumbKey),
                     "type" to "\"unit\"",
                     "size" to "\"sm\"",
                 ),
@@ -162,18 +375,21 @@ class Synology(val base: String, private val trusted: String?) {
         val stream = request(api, version, method, params)
         if (stream.isJson) {
             stream.use { parseResponse(it.readBytes().decodeToString()) }
-            throw SynologyError(0, "Das NAS hat statt der Datei eine andere Antwort geschickt.")
+            throw SynologyError(0)
         }
         return stream
     }
 
     private class Response(private val inner: InputStream, val isJson: Boolean, private val close: () -> Unit) :
         InputStream() {
-        override fun read() = inner.read()
-        override fun read(b: ByteArray, off: Int, len: Int) = inner.read(b, off, len)
-        override fun close() {
-            close.invoke()
-        }
+        private var complete = false
+
+        override fun read() = inner.read().also { complete = it < 0 }
+        override fun read(b: ByteArray, off: Int, len: Int) =
+            inner.read(b, off, len).also { complete = it < 0 }
+
+        /** Ganz gelesen bleibt die Verbindung für die nächste Anfrage offen. */
+        override fun close() = if (complete) inner.close() else close.invoke()
     }
 
     private fun request(api: String, version: Int, method: String, params: Map<String, String>): Response {
@@ -186,11 +402,7 @@ class Synology(val base: String, private val trusted: String?) {
         val connection = URL("$base/webapi/entry.cgi").openConnection() as HttpsURLConnection
         connection.apply {
             sslSocketFactory = sockets
-            val default = HttpsURLConnection.getDefaultHostnameVerifier()
-            setHostnameVerifier { host, session ->
-                default.verify(host, session) ||
-                    (session.peerCertificates.first() as X509Certificate).fingerprint() == trusted
-            }
+            hostnameVerifier = hostnames
             instanceFollowRedirects = false
             connectTimeout = 10_000
             readTimeout = 60_000
@@ -198,12 +410,11 @@ class Synology(val base: String, private val trusted: String?) {
             doOutput = true
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
             token?.let { setRequestProperty("X-SYNO-TOKEN", it) }
-            setFixedLengthStreamingMode(body.size)
         }
         try {
             connection.outputStream.use { it.write(body) }
             if (connection.responseCode != 200) {
-                throw IOException("Das NAS antwortet mit Fehler ${connection.responseCode}.")
+                throw IOException("HTTP ${connection.responseCode}")
             }
             val type = connection.contentType.orEmpty()
             val isJson = "json" in type || type.startsWith("text/plain")
@@ -224,27 +435,74 @@ class Synology(val base: String, private val trusted: String?) {
         }
     }
 
-    internal enum class Space(val api: String, val label: String, val prefix: String) {
-        PERSONAL("SYNO.Foto", "Mein Bereich", "p"),
-        TEAM("SYNO.FotoTeam", "Geteilter Bereich", "t"),
+    internal enum class Space(val api: String, val area: Area, val prefix: String, val root: String) {
+        PERSONAL("SYNO.Foto", Area.NAS_PERSONAL, "p", "/home/Photos"),
+        TEAM("SYNO.FotoTeam", Area.NAS_TEAM, "t", "/photo"),
     }
 
-    private val MediaItem.space: Space get() = Space.entries.first { it.label == area }
+    private val MediaItem.space: Space get() = Space.entries.first { it.area == area }
+
+    internal class Entry(val item: MediaItem?, val subfolder: String?)
 
     internal companion object {
         private const val PAGE = 1000
         private const val DELETE_BATCH = 100
+        private const val PARALLEL_FOLDERS = 4
+        private const val NO_PERMISSION = 105
+        private const val NO_SUCH_FILE = 408
+        private const val FILE_DETAILS = "[\"size\",\"time\",\"real_path\"]"
+
+        /** Kleinere Dateien sind schneller heruntergeladen, als das NAS eine Aufgabe startet. */
+        private const val SMALL_FILE = 1_000_000L
+        private const val MAX_CHECKSUM_FAILURES = 5
+        private val RETRY_SECONDS = listOf(3, 10, 30, 60, 120)
+
+        /** Gleich lang wie SHA-256 für den Speicher, aber nie damit verwechselbar. */
+        private fun String.asMd5() = padEnd(64, '-')
+
+        /** Papierkorb, Vorschaubilder, Schnappschüsse und versteckte Einträge bleiben aussen vor. */
+        fun parseFile(json: JSONObject): Entry {
+            val path = json.getString("path")
+            val name = json.getString("name")
+            if (name.first() in "#@.") return Entry(null, null)
+            if (json.optBoolean("isdir")) return Entry(null, path)
+            val details = json.getJSONObject("additional")
+            val time = details.optJSONObject("time")?.optLong("mtime", 0) ?: 0
+            return Entry(
+                MediaItem(
+                    key = path,
+                    name = name,
+                    size = details.getLong("size"),
+                    time = time * 1000,
+                    dateText = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(time * 1000)),
+                    area = Area.NAS_FILES,
+                    kind = Kind.FILE,
+                    id = 0,
+                    thumbKey = details.optString("real_path").ifEmpty { path },
+                    folder = path.substringBeforeLast('/'),
+                ),
+                null,
+            )
+        }
+
+        /** JSONObject.quote macht aus «/» ein «\/». Pfade gehen besser unverändert ans NAS. */
+        private fun quote(text: String) = JSONObject.quote(text).replace("\\/", "/")
+
+        private fun quoteAll(texts: List<String>) = texts.joinToString(",", "[", "]", transform = ::quote)
+
+        private fun JSONArray.objects() = List(length(), ::getJSONObject)
 
         fun parseResponse(text: String): JSONObject {
             val json = try {
                 JSONObject(text)
             } catch (_: JSONException) {
-                throw IOException("Unter dieser Adresse antwortet kein Synology-NAS.")
+                throw UserError(R.string.not_a_nas)
             }
             if (json.optBoolean("success")) return json.optJSONObject("data") ?: JSONObject()
             val code = json.optJSONObject("error")?.optInt("code") ?: 0
             if (code in setOf(106, 107, 119)) throw SessionExpired()
-            throw SynologyError(code, "Das NAS meldet Fehler $code.")
+            if (code == NO_PERMISSION) throw SynologyError(code, R.string.nas_forbidden)
+            throw SynologyError(code)
         }
 
         fun parseItem(json: JSONObject, space: Space): MediaItem {
@@ -259,26 +517,25 @@ class Synology(val base: String, private val trusted: String?) {
                 size = json.optLong("filesize"),
                 time = time,
                 dateText = format.format(Date(time)),
-                area = space.label,
-                isVideo = json.optString("type") == "video",
+                area = space.area,
+                kind = if (json.optString("type") == "video") Kind.VIDEO else Kind.PHOTO,
                 id = id,
                 thumbId = thumb?.optLong("unit_id")?.takeIf { it > 0 } ?: id,
                 thumbKey = thumb?.optString("cache_key").orEmpty(),
+                folderId = json.optLong("folder_id"),
             )
         }
 
-        fun loginMessage(code: Int): String = loginReason(code) + " (Fehler $code)"
-
-        private fun loginReason(code: Int): String = when (code) {
-            400 -> "Benutzer oder Passwort ist falsch."
-            401 -> "Dieses Konto ist deaktiviert."
-            402 -> "Dieses Konto darf sich hier nicht anmelden."
-            403 -> "Benutzer und Passwort stimmen. Es fehlt noch der 2FA-Code."
-            404 -> "Der 2FA-Code ist falsch oder abgelaufen."
-            406 -> "Das NAS verlangt 2FA. Richte sie zuerst in DSM ein."
-            407 -> "Das NAS hat diese IP-Adresse nach zu vielen Versuchen gesperrt."
-            408, 409, 410 -> "Das Passwort ist abgelaufen. Ändere es zuerst in DSM."
-            else -> "Anmeldung fehlgeschlagen."
+        private fun loginReason(code: Int): Int = when (code) {
+            400 -> R.string.login_400
+            401 -> R.string.login_401
+            402 -> R.string.login_402
+            403 -> R.string.login_403
+            404 -> R.string.login_404
+            406 -> R.string.login_406
+            407 -> R.string.login_407
+            408, 409, 410 -> R.string.login_408
+            else -> R.string.login_other
         }
     }
 }

@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import io.github.dirak44.duplicatechecker.ui.Screen
 import io.github.dirak44.duplicatechecker.ui.UiState
+import io.github.dirak44.duplicatechecker.ui.foundText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,22 +78,25 @@ class ScanService : Service() {
     private fun progress(state: UiState): Notification {
         val percent = if (state.totalBytes > 0) (state.doneBytes * 100 / state.totalBytes).toInt() else 0
         val text = when {
-            state.waiting -> "Verbindung unterbrochen, neuer Versuch läuft"
-            state.totalBytes > 0 -> "$percent %, " + Formatter.formatShortFileSize(this, state.doneBytes) +
-                " von " + Formatter.formatShortFileSize(this, state.totalBytes)
-            else -> "${state.found} Fotos und Videos gefunden"
+            state.waiting -> getString(R.string.scan_waiting)
+            state.totalBytes > 0 -> getString(
+                R.string.progress, percent,
+                Formatter.formatShortFileSize(this, state.doneBytes),
+                Formatter.formatShortFileSize(this, state.totalBytes),
+            )
+            else -> foundText(resources, state)
         }
         val cancel = PendingIntent.getService(
             this, 0, Intent(this, ScanService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE,
         )
         return base(this, CHANNEL_PROGRESS)
-            .setContentTitle("Suche nach Duplikaten")
+            .setContentTitle(getString(R.string.progress_title))
             .setContentText(text)
             .setProgress(100, percent, state.totalBytes == 0L)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, "Abbrechen", cancel)
+            .addAction(0, getString(R.string.cancel), cancel)
             .build()
     }
 
@@ -128,8 +132,8 @@ class ScanService : Service() {
         private fun createChannels(context: Context) =
             context.getSystemService(NotificationManager::class.java).createNotificationChannels(
                 listOf(
-                    NotificationChannel(CHANNEL_PROGRESS, "Laufender Scan", NotificationManager.IMPORTANCE_LOW),
-                    NotificationChannel(CHANNEL_DONE, "Scan beendet", NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(CHANNEL_PROGRESS, context.getString(R.string.channel_progress), NotificationManager.IMPORTANCE_LOW),
+                    NotificationChannel(CHANNEL_DONE, context.getString(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT),
                 ),
             )
 

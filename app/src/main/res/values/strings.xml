@@ -1,4 +1,153 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Duplicatechecker</string>
+    <string name="app_name" translatable="false">Duplicatechecker</string>
+    <string name="home_title">Find duplicates</string>
+    <string name="home_text">Finds files with exactly the same content. At least one copy of each always stays.</string>
+    <string name="phone_title">This phone</string>
+    <string name="phone_text">Photos that exist only in the Google cloud are not included.</string>
+    <string name="nas_title">Synology NAS</string>
+    <string name="nas_text">Photos and videos from Synology Photos, or any files from your shared folders.</string>
+    <string name="nas_signed_in">Signed in as %1$s.</string>
+    <string name="scan_media">Scan photos and videos</string>
+    <string name="scan_files">Scan files</string>
+    <string name="sign_out">Sign out</string>
+    <string name="signed_out">Signed out of the NAS.</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_title">New version available</string>
+    <string name="update_text">Version %1$d, %2$s. The app closes during installation.</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_loading">Downloading …</string>
+    <string name="update_none">You have the latest version.</string>
+    <string name="update_unreachable">GitHub could not be reached. Please try again later.</string>
+    <string name="update_damaged">The download was damaged. Please try again.</string>
+    <string name="update_signature">This version was signed differently and cannot be installed.</string>
+    <string name="update_failed">The update could not be installed.</string>
+    <string name="update_debug">The test version does not receive updates.</string>
+    <string name="folders_title">Choose folders</string>
+    <string name="folders_text">Subfolders are included. Files in all chosen folders are compared with each other. Leave out backups if you want to keep them complete.</string>
+    <string name="folders_none">Your user sees no shared folders in File Station.</string>
+    <string name="folders_scan">Scan folders</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="delete">Delete</string>
+    <string name="keep">Keep</string>
+    <string name="login_title">Sign in to NAS</string>
+    <string name="login_text">With your Synology user. The password is not saved.</string>
+    <string name="login_address">Address, e.g. 192.168.0.10</string>
+    <string name="login_user">User</string>
+    <string name="login_password">Password</string>
+    <plurals name="characters">
+        <item quantity="one">%1$d character</item>
+        <item quantity="other">%1$d characters</item>
+    </plurals>
+    <string name="login_otp">2FA code, if enabled</string>
+    <string name="login_otp_hint">The 6-digit code from your authenticator app</string>
+    <string name="login_busy">Signing in …</string>
+    <string name="login_button">Sign in and continue</string>
+    <string name="login_incomplete">Please enter user and password.</string>
+    <string name="login_400">User or password is wrong. (Error %1$d)</string>
+    <string name="login_401">This account is disabled. (Error %1$d)</string>
+    <string name="login_402">This account may not sign in here. (Error %1$d)</string>
+    <string name="login_403">User and password are correct. The 2FA code is still missing. (Error %1$d)</string>
+    <string name="login_404">The 2FA code is wrong or expired. (Error %1$d)</string>
+    <string name="login_406">The NAS requires 2FA. Set it up in DSM first. (Error %1$d)</string>
+    <string name="login_407">The NAS has blocked this IP address after too many attempts. (Error %1$d)</string>
+    <string name="login_408">The password has expired. Change it in DSM first. (Error %1$d)</string>
+    <string name="login_other">Sign-in failed. (Error %1$d)</string>
+    <string name="address_missing">Please enter the address of your NAS.</string>
+    <string name="address_http">Only https is allowed, so that your password is sent encrypted.</string>
+    <string name="address_invalid">This address is not valid. Example: 192.168.0.10</string>
+    <string name="certificate_title">Confirm certificate</string>
+    <string name="certificate_text">Android cannot verify the identity of this NAS. This is normal if you reach it by its IP address or if the certificate has expired. Only trust it in your own network.\n\nName: %1$s\nValid until: %2$s\nSHA-256: %3$s</string>
+    <string name="certificate_trust">Trust and sign in</string>
+    <string name="session_expired">Your session has expired. Please sign in again.</string>
+    <string name="nas_error">The NAS reports error %1$d.</string>
+    <string name="nas_forbidden">Your user does not have permission for this on the NAS, for example for File Station. (Error %1$d)</string>
+    <string name="nas_unreachable">The NAS cannot be reached. Check address and Wi-Fi.</string>
+    <string name="not_a_nas">No Synology NAS answers at this address.</string>
+    <string name="unexpected_answer">The NAS sent an unexpected answer.</string>
+    <string name="connection_failed">The connection failed. (%1$s)</string>
+    <string name="gallery_error">Android\'s media storage does not respond.</string>
+    <string name="gallery_permission">Allow access to all photos and videos in the settings so that everything is scanned.</string>
+    <string name="network_permission">Without access to devices on the network the NAS cannot be reached.</string>
+    <string name="files_permission_title">Access to all files</string>
+    <string name="files_permission_text">To compare documents from other apps, the app needs access to all files. Turn it on for Duplicatechecker on the next page, then go back.</string>
+    <string name="files_permission_open">Open settings</string>
+    <string name="files_permission_missing">Without access to all files the app cannot scan any documents.</string>
+    <string name="scan_running">Scanning</string>
+    <string name="scan_comparing">Comparing files of equal size: %1$s of %2$s</string>
+    <string name="scan_waiting">Connection lost, trying again …</string>
+    <string name="scan_background">You can leave the app, the scan continues in the background. A notification shows the progress.</string>
+    <string name="scan_done">Scan finished</string>
+    <string name="scan_interrupted">Scan interrupted</string>
+    <string name="scan_timeout">Android limits the time in the background. Start the scan again, it continues where it stopped.</string>
+    <string name="scan_failed">%1$s A new scan continues where it stopped.</string>
+    <plurals name="found_media">
+        <item quantity="one">%1$d photo or video found</item>
+        <item quantity="other">%1$d photos and videos found</item>
+    </plurals>
+    <plurals name="found_files">
+        <item quantity="one">%1$d file found</item>
+        <item quantity="other">%1$d files found</item>
+    </plurals>
+    <string name="progress_title">Looking for duplicates</string>
+    <string name="progress">%1$d %%, %2$s of %3$s</string>
+    <string name="channel_progress">Running scan</string>
+    <string name="channel_done">Scan finished</string>
+    <string name="no_duplicates">No duplicates found</string>
+    <plurals name="groups_found">
+        <item quantity="one">%1$d group of duplicates</item>
+        <item quantity="other">%1$d groups of duplicates</item>
+    </plurals>
+    <plurals name="checked">
+        <item quantity="one">%1$d file checked.</item>
+        <item quantity="other">%1$d files checked.</item>
+    </plurals>
+    <plurals name="unchecked">
+        <item quantity="one">%1$d could not be compared.</item>
+        <item quantity="other">%1$d could not be compared.</item>
+    </plurals>
+    <plurals name="skipped_folders">
+        <item quantity="one">%1$d folder could not be opened.</item>
+        <item quantity="other">%1$d folders could not be opened.</item>
+    </plurals>
+    <string name="choose_media">Tap a picture to choose what stays.</string>
+    <string name="choose_files">Check the folders, then tap what should go. Nothing is selected yet, because the same file can be needed in several places.</string>
+    <string name="select_all">Select all duplicates</string>
+    <string name="select_none">None</string>
+    <plurals name="same_photos">
+        <item quantity="one">%1$d identical photo, %2$s</item>
+        <item quantity="other">%1$d identical photos, %2$s each</item>
+    </plurals>
+    <plurals name="same_videos">
+        <item quantity="one">%1$d identical video, %2$s</item>
+        <item quantity="other">%1$d identical videos, %2$s each</item>
+    </plurals>
+    <plurals name="same_files">
+        <item quantity="one">%1$d identical file, %2$s</item>
+        <item quantity="other">%1$d identical files, %2$s each</item>
+    </plurals>
+    <string name="area_personal">Personal space</string>
+    <string name="area_team">Shared space</string>
+    <plurals name="confirm_title">
+        <item quantity="one">Delete %1$d file?</item>
+        <item quantity="other">Delete %1$d files?</item>
+    </plurals>
+    <string name="confirm_frees">This frees %1$s.</string>
+    <string name="confirm_nas">You can only restore them if the recycle bin of the photo folder is enabled on the NAS. Otherwise they are gone for good.</string>
+    <string name="confirm_nas_files">You can only restore them if the recycle bin of the shared folder is enabled on the NAS. Otherwise they are gone for good.</string>
+    <string name="confirm_phone_files">They stay in Android\'s trash for 30 days. You can restore them there, for example with “Files by Google”.</string>
+    <string name="deleting">Deleting …</string>
+    <string name="nothing_selected">Nothing selected</string>
+    <string name="delete_count">Delete %1$d (%2$s)</string>
+    <plurals name="deleted">
+        <item quantity="one">%1$d duplicate deleted.</item>
+        <item quantity="other">%1$d duplicates deleted.</item>
+    </plurals>
+    <string name="deleted_partly">%1$d of %2$d duplicates deleted.</string>
+    <string name="nothing_deleted">Nothing deleted.</string>
+    <string name="files_changed">The files have changed. Please scan again.</string>
 </resources>

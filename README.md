@@ -1,17 +1,26 @@
 # Duplicatechecker Photos
 
-Android-App (ab Android 11), die doppelte Fotos und Videos findet und löscht.
+Android-App (ab Android 11), die doppelte Fotos, Videos und andere Dateien findet und löscht.
+
+Hell oder dunkel und die Sprache (Deutsch, Englisch, Französisch, Italienisch) richten sich nach dem System.
+Andere Systemsprachen zeigen Englisch.
 
 | Quelle | Anmeldung | Löschen |
 |---|---|---|
 | Handy-Galerie | keine, nur Zugriff auf Fotos und Videos | Papierkorb von Android, 30 Tage wiederherstellbar |
+| Handy-Dateien | keine, nur Zugriff auf alle Dateien | Papierkorb von Android, 30 Tage wiederherstellbar |
 | Synology Photos | Adresse, Benutzer, Passwort, bei Bedarf 2FA-Code | direkt auf dem NAS, wiederherstellbar nur mit eingeschaltetem Papierkorb |
+| NAS-Dateien (File Station) | wie Synology Photos, danach Ordner wählen | direkt auf dem NAS, wiederherstellbar nur mit eingeschaltetem Papierkorb |
 
 ## So arbeitet die App
 
-- Als Duplikat gilt nur exakt gleicher Inhalt (SHA-256). Ähnliche Bilder oder verkleinerte Kopien erkennt sie nicht.
-- Dateien mit gleicher Grösse werden ganz gelesen, beim NAS also heruntergeladen.
+- Als Duplikat gilt nur exakt gleicher Inhalt (Grösse und Prüfsumme der ganzen Datei). Ähnliche Bilder oder verkleinerte Kopien erkennt sie nicht.
+- Nur Dateien mit gleicher Grösse werden verglichen. Auf dem NAS rechnet File Station die Prüfsummen (MD5) selbst.
+  Fotos unter 1 MB lädt die App herunter, ebenso alle Fotos, wenn der Benutzer kein Recht auf File Station hat.
 - Vorgeschlagen wird, die älteste Datei zu behalten. Mindestens eine Kopie bleibt immer.
+- Bei Dateien ist anfangs nichts ausgewählt, weil dieselbe Datei an mehreren Orten nötig sein kann.
+- Nicht gescannt werden versteckte Dateien, auf dem Handy der Ordner `Android` (Daten anderer Apps, etwa WhatsApp)
+  und auf dem NAS Papierkorb, Schnappschüsse und `homes`, falls `home` vorhanden ist.
 - Direkt vor dem Löschen prüft sie nochmals, ob die behaltene Kopie noch vorhanden ist.
 - Eigener und geteilter Bereich auf dem NAS werden getrennt verglichen, ebenso Handy und NAS.
 
@@ -19,8 +28,14 @@ Android-App (ab Android 11), die doppelte Fotos und Videos findet und löscht.
 
 - Der Scan läuft weiter, wenn man die App verlässt oder wegwischt. Eine Benachrichtigung zeigt Fortschritt und Ende.
 - Android erlaubt das ab Version 15 höchstens 6 Stunden pro Tag.
-- Prüfsummen vom NAS bleiben gespeichert. Ein neuer Scan lädt nur, was noch fehlt.
+- Prüfsummen bleiben gespeichert. Ein neuer Scan liest nur, was neu oder geändert ist.
 - Das Ergebnis selbst liegt nur im Arbeitsspeicher. Beendet Android die App, braucht es Anmeldung und Scan erneut.
+
+## Updates
+
+Die App fragt beim Start GitHub nach dem neusten Release und bietet ihn auf der Startseite an. Sie prüft die
+Prüfsumme des Downloads, Android zusätzlich die Unterschrift. Installiert wird erst nach Bestätigung.
+Die Testversion (`.debug`) sucht keine Updates.
 
 ## Google Fotos
 

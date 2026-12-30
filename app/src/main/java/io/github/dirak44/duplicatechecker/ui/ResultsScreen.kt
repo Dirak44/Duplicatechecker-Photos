@@ -40,10 +40,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.dirak44.duplicatechecker.R
+import io.github.dirak44.duplicatechecker.data.Area
 import io.github.dirak44.duplicatechecker.data.DuplicateGroup
+import io.github.dirak44.duplicatechecker.data.Kind
 import io.github.dirak44.duplicatechecker.data.MediaItem
 
 @Composable
@@ -57,20 +62,25 @@ fun ResultsScreen(state: UiState, model: AppModel) {
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text(if (chosen.size == 1) "1 Datei vom NAS löschen?" else "${chosen.size} Dateien vom NAS löschen?") },
+            title = { Text(pluralStringResource(R.plurals.confirm_title, chosen.size, chosen.size)) },
             text = {
                 Text(
-                    "Das gibt $bytes frei. Wiederherstellen kannst du sie nur, wenn auf dem NAS der Papierkorb für " +
-                        "den Foto-Ordner eingeschaltet ist. Sonst sind sie endgültig weg.",
+                    stringResource(R.string.confirm_frees, bytes) + " " + stringResource(
+                        when (state.source) {
+                            Source.PHONE_FILES -> R.string.confirm_phone_files
+                            Source.NAS_FILES -> R.string.confirm_nas_files
+                            else -> R.string.confirm_nas
+                        },
+                    ),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
                     model.deleteSelected()
-                }) { Text("Löschen", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -83,40 +93,52 @@ fun ResultsScreen(state: UiState, model: AppModel) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        when (result.groups.size) {
-                            0 -> "Keine Duplikate"
-                            1 -> "1 Gruppe mit Duplikaten"
-                            else -> "${result.groups.size} Gruppen mit Duplikaten"
+                        if (result.groups.isEmpty()) {
+                            stringResource(R.string.no_duplicates)
+                        } else {
+                            pluralStringResource(R.plurals.groups_found, result.groups.size, result.groups.size)
                         },
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     Text(
-                        "${result.total} Dateien geprüft." +
-                            if (result.unchecked > 0) " ${result.unchecked} liessen sich nicht vergleichen." else "",
+                        listOfNotNull(
+                            pluralStringResource(R.plurals.checked, result.total, result.total),
+                            result.unchecked.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.unchecked, it, it) },
+                            result.skippedFolders.takeIf { it > 0 }
+                                ?.let { pluralStringResource(R.plurals.skipped_folders, it, it) },
+                        ).joinToString(" "),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (result.groups.isNotEmpty()) {
                         Text(
-                            "Tippe auf ein Bild, um zu wählen, was bleibt.",
+                            stringResource(if (state.source.files) R.string.choose_files else R.string.choose_media),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row {
-                            TextButton(onClick = model::selectAll) { Text("Alle Duplikate wählen") }
-                            TextButton(onClick = model::selectNone) { Text("Keine") }
+                            TextButton(onClick = model::selectAll) { Text(stringResource(R.string.select_all)) }
+                            TextButton(onClick = model::selectNone) { Text(stringResource(R.string.select_none)) }
                         }
                     }
                 }
             }
-            items(result.groups, key = { it.items.first().area + it.hash }) { group ->
-                GroupCard(group, state.selected, model)
+            if (state.source.files) {
+                // Einzelne Zeilen statt einer Karte, damit auch Gruppen mit Tausenden Dateien flüssig bleiben.
+                for (group in result.groups) {
+                    item(key = group.hash) { GroupTitle(group, Modifier.padding(top = 12.dp)) }
+                    items(group.items, key = { it.key }) { FileRow(it, it.key in state.selected, model) }
+                }
+            } else {
+                items(result.groups, key = { it.items.first().area.name + it.hash }) { group ->
+                    GroupCard(group, state.selected, model)
+                }
             }
         }
         if (result.groups.isEmpty()) {
-            Button(onClick = model::back, modifier = Modifier.fillMaxWidth().padding(20.dp)) { Text("Zurück") }
+            Button(onClick = model::back, modifier = Modifier.fillMaxWidth().padding(20.dp)) { Text(stringResource(R.string.back)) }
         } else {
             Button(
-                // Auf dem Handy fragt Android selbst nach, auf dem NAS muss die App das tun.
-                onClick = { if (state.source == Source.NAS) confirm = true else model.deleteSelected() },
+                // Bei der Galerie fragt Android selbst nach, sonst muss die App das tun.
+                onClick = { if (state.source == Source.PHONE) model.deleteSelected() else confirm = true },
                 enabled = chosen.isNotEmpty() && !state.busy,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
@@ -126,9 +148,9 @@ fun ResultsScreen(state: UiState, model: AppModel) {
             ) {
                 Text(
                     when {
-                        state.busy -> "Wird gelöscht …"
-                        chosen.isEmpty() -> "Nichts ausgewählt"
-                        else -> "${chosen.size} löschen ($bytes)"
+                        state.busy -> stringResource(R.string.deleting)
+                        chosen.isEmpty() -> stringResource(R.string.nothing_selected)
+                        else -> stringResource(R.string.delete_count, chosen.size, bytes)
                     },
                 )
             }
@@ -138,16 +160,9 @@ fun ResultsScreen(state: UiState, model: AppModel) {
 
 @Composable
 private fun GroupCard(group: DuplicateGroup, selected: Set<String>, model: AppModel) {
-    val context = LocalContext.current
-    val first = group.items.first()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "${group.items.size} gleiche ${if (first.isVideo) "Videos" else "Fotos"}, je " +
-                    "${Formatter.formatShortFileSize(context, first.size)} (${first.area})",
-                Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.titleSmall,
-            )
+            GroupTitle(group, Modifier.padding(horizontal = 16.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -156,6 +171,56 @@ private fun GroupCard(group: DuplicateGroup, selected: Set<String>, model: AppMo
                     Tile(item, item.key in selected, model)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GroupTitle(group: DuplicateGroup, modifier: Modifier) {
+    val first = group.items.first()
+    val kind = when (first.kind) {
+        Kind.PHOTO -> R.plurals.same_photos
+        Kind.VIDEO -> R.plurals.same_videos
+        Kind.FILE -> R.plurals.same_files
+    }
+    val area = when (first.area) {
+        Area.NAS_PERSONAL -> R.string.area_personal
+        Area.NAS_TEAM -> R.string.area_team
+        else -> null
+    }
+    val size = Formatter.formatShortFileSize(LocalContext.current, first.size)
+    Text(
+        pluralStringResource(kind, group.items.size, group.items.size, size) +
+            area?.let { " (${stringResource(it)})" }.orEmpty(),
+        modifier,
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+@Composable
+private fun FileRow(item: MediaItem, delete: Boolean, model: AppModel) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerHighest)
+            .border(2.dp, if (delete) colors.error else colors.primary, shape)
+            .toggleable(delete, role = Role.Checkbox) { model.toggleItem(item.key) }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(item.name, style = MaterialTheme.typography.bodyLarge)
+        // Der Ordner ist hier das Wichtigste und darf nicht abgeschnitten sein.
+        Text(item.folder, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row {
+            Text(
+                item.dateText, Modifier.weight(1f),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                stringResource(if (delete) R.string.delete else R.string.keep),
+                color = if (delete) colors.error else colors.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -184,7 +249,7 @@ private fun Tile(item: MediaItem, delete: Boolean, model: AppModel) {
             }
         }
         Text(
-            if (delete) "Löschen" else "Behalten",
+            stringResource(if (delete) R.string.delete else R.string.keep),
             color = if (delete) colors.error else colors.primary,
             style = MaterialTheme.typography.labelLarge,
         )
