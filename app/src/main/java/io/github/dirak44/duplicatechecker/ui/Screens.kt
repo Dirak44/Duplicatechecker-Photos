@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -84,6 +85,7 @@ fun LoginScreen(
     // Passwort und Code absichtlich nicht im gespeicherten Zustand ablegen.
     var password by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
 
     state.certificate?.let { certificate ->
         AlertDialog(
@@ -127,18 +129,25 @@ fun LoginScreen(
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         )
         OutlinedTextField(
-            password, { password = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-            label = { Text("Passwort") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            // Sichtbar darf das Feld umbrechen, ein Zeilenumbruch gehört aber nie zum Passwort.
+            password, { password = it.filterNot { c -> c == '\n' || c == '\r' } }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+            label = { Text("Passwort") }, singleLine = !showPassword,
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "Verbergen" else "Anzeigen")
+                }
+            },
+            supportingText = { Text("${password.length} Zeichen") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
-        if (state.otpNeeded) {
-            OutlinedTextField(
-                otp, { otp = it }, Modifier.fillMaxWidth(),
-                label = { Text("2FA-Code") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-        }
+        OutlinedTextField(
+            otp, { otp = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
+            label = { Text("2FA-Code, falls eingeschaltet") }, singleLine = true,
+            supportingText = { Text("Der 6-stellige Code aus deiner Authenticator-App") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        state.loginError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = { onLogin(address, user, password, otp) },
             enabled = !state.busy,

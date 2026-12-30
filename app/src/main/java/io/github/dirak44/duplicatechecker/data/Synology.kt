@@ -30,8 +30,6 @@ import org.json.JSONObject
 class UntrustedCertificate(val fingerprint: String, val subject: String, val validUntil: String) :
     IOException("Zertifikat nicht vertrauenswürdig")
 
-class OtpRequired : IOException("Bitte gib den 2FA-Code ein.")
-
 class SessionExpired : IOException("Die Anmeldung ist abgelaufen. Bitte melde dich neu an.")
 
 class SynologyError(val code: Int, message: String) : IOException(message)
@@ -60,7 +58,6 @@ class Synology(private val base: String, private val trusted: String?) {
         val data = try {
             call("SYNO.API.Auth", 7, "login", params)
         } catch (e: SynologyError) {
-            if (e.code == 403) throw OtpRequired()
             throw SynologyError(e.code, loginMessage(e.code))
         }
         sid = data.getString("sid")
@@ -270,15 +267,18 @@ class Synology(private val base: String, private val trusted: String?) {
             )
         }
 
-        fun loginMessage(code: Int): String = when (code) {
+        fun loginMessage(code: Int): String = loginReason(code) + " (Fehler $code)"
+
+        private fun loginReason(code: Int): String = when (code) {
             400 -> "Benutzer oder Passwort ist falsch."
             401 -> "Dieses Konto ist deaktiviert."
             402 -> "Dieses Konto darf sich hier nicht anmelden."
+            403 -> "Benutzer und Passwort stimmen. Es fehlt noch der 2FA-Code."
             404 -> "Der 2FA-Code ist falsch oder abgelaufen."
             406 -> "Das NAS verlangt 2FA. Richte sie zuerst in DSM ein."
             407 -> "Das NAS hat diese IP-Adresse nach zu vielen Versuchen gesperrt."
             408, 409, 410 -> "Das Passwort ist abgelaufen. Ändere es zuerst in DSM."
-            else -> "Anmeldung fehlgeschlagen (Fehler $code)."
+            else -> "Anmeldung fehlgeschlagen."
         }
     }
 }

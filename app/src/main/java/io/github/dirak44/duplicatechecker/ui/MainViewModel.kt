@@ -10,7 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.dirak44.duplicatechecker.data.DuplicateGroup
 import io.github.dirak44.duplicatechecker.data.MediaItem
-import io.github.dirak44.duplicatechecker.data.OtpRequired
 import io.github.dirak44.duplicatechecker.data.PhoneGallery
 import io.github.dirak44.duplicatechecker.data.ScanResult
 import io.github.dirak44.duplicatechecker.data.SessionExpired
@@ -46,7 +45,8 @@ data class UiState(
     val address: String = "",
     val user: String = "",
     val signedIn: Boolean = false,
-    val otpNeeded: Boolean = false,
+    /** Bleibt stehen, bis der nächste Versuch startet. */
+    val loginError: String? = null,
     val certificate: UntrustedCertificate? = null,
     // Scan
     val found: Int = 0,
@@ -88,7 +88,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.busy && _state.value.screen == Screen.RESULTS) return
         scan?.cancel()
         _state.update {
-            it.copy(screen = Screen.HOME, busy = false, otpNeeded = false, result = null, selected = emptySet())
+            it.copy(screen = Screen.HOME, busy = false, loginError = null, result = null, selected = emptySet())
         }
     }
 
@@ -96,10 +96,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val base = try {
             parseNasAddress(address)
         } catch (e: IllegalArgumentException) {
-            return show(e.message.orEmpty())
+            return loginFailed(e.message)
         }
-        if (user.isBlank() || password.isEmpty()) return show("Bitte gib Benutzer und Passwort ein.")
-        _state.update { it.copy(busy = true, address = address, user = user) }
+        if (user.isBlank() || password.isEmpty()) return loginFailed("Bitte gib Benutzer und Passwort ein.")
+        _state.update { it.copy(busy = true, loginError = null, address = address, user = user) }
         scan = viewModelScope.launch {
             try {
                 val client = Synology(base, prefs.getString("cert:$base", null))
@@ -107,17 +107,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 nas = client
                 // Das Passwort wird bewusst nirgends gespeichert.
                 prefs.edit { putString("address", address.trim()).putString("user", user.trim()) }
-                _state.update { it.copy(busy = false, signedIn = true, otpNeeded = false) }
+                _state.update { it.copy(busy = false, signedIn = true) }
                 startScan(Source.NAS)
             } catch (e: UntrustedCertificate) {
                 _state.update { it.copy(busy = false, certificate = e) }
-            } catch (e: OtpRequired) {
-                _state.update { it.copy(busy = false, otpNeeded = true, message = e.message) }
             } catch (e: IOException) {
-                _state.update { it.copy(busy = false, message = e.text()) }
+                loginFailed(e.text())
             }
         }
     }
+
+    private fun loginFailed(reason: String?) = _state.update { it.copy(busy = false, loginError = reason) }
 
     fun answerCertificate(accept: Boolean) {
         val certificate = _state.value.certificate ?: return
